@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-16):** planning. The requirements, design and build plan are written; no code yet. See [Status and known gaps](#status-and-known-gaps).
+> **Status (2026-12-16):** scaffolding. Server and desktop skeletons with all checks in CI (M0-02); no features yet. See [Status and known gaps](#status-and-known-gaps).
 
 ## Guides
 
@@ -47,18 +47,34 @@ Full tree and the recipes for adding things: [docs/repo-layout.md](docs/repo-lay
 
 ## Run it locally
 
-Not yet: stage 1 adds this section. See [docs/build-plan.md](docs/build-plan.md).
+Both parts are skeletons so far: the server answers `/health`, and the app shows the empty layout.
+
+**Server** (any machine with [uv](https://docs.astral.sh/uv/)):
+
+```sh
+cd server
+uv run kit-server                      # listens on port 8700
+curl http://localhost:8700/health      # {"status":"ok","version":"0.1.0"}
+```
+
+**Desktop app** (Windows, with [Node.js LTS](https://nodejs.org/) and [Rust](https://rustup.rs/)):
+
+```sh
+cd desktop
+npm install
+npm run tauri dev                      # opens the KIT-1 window
+```
 
 ## Tests and checks
 
-Not yet: ticket M0-02 adds the checks and CI. The commands will be listed in [docs/contributing.md](docs/contributing.md#checks-before-every-pr).
+Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only accepts PRs that pass. The commands to run them yourself are in [docs/contributing.md](docs/contributing.md#checks-before-every-pr).
 
 ## Status and known gaps
 
 | Area | Homelab server | Desktop app |
 |---|---|---|
 | Push-to-talk questions | Planned | Planned |
-| Camera snapshot | Planned | Planned |
+| Kit sees the desk (one frame per question) | Planned | Planned |
 | Doc and link tabs | Planned | Planned |
 | Live video | n/a (stays on the desktop) | Planned |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
@@ -68,7 +84,7 @@ Not yet: ticket M0-02 adds the checks and CI. The commands will be listed in [do
 | Project notebook | Planned | Planned |
 | History | Planned | Planned |
 
-Known gaps (2026-12-16): the homelab has no GPU container or Docker yet (stage 0).
+Known gaps (2026-12-16): the homelab has no GPU container or Docker yet (M0-01). The app uses Tauri's default icon until Kit has its own.
 
 ## Contributing
 

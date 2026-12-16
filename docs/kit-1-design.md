@@ -48,7 +48,8 @@ sequenceDiagram
 | Box tracking | An OpenCV object tracker (`opencv-python`) on the server; ticket M4-01 picks the tracker by testing (CSRT is the first candidate) |
 | Server checks | `ruff` (format and lint), `pyright` (strict types), `pytest` |
 | Desktop | Tauri 2, TypeScript (strict), React, Vite |
-| Desktop checks | `tsc`, `eslint`, `prettier`, `vitest`; `cargo fmt`, `cargo clippy` for the small Rust part |
+| Desktop checks | `tsc`, `eslint` (with `typescript-eslint` strict type-checked rules), `prettier`, `vitest`; `cargo fmt`, `cargo clippy` for the small Rust part |
+| Package managers | `uv` (server), `npm` (desktop), `cargo` (Rust) |
 | Server runtime | Docker container in its own LXC on the homelab, GPU shared in |
 
 Every library beyond these needs a dated Decision below.
@@ -101,6 +102,21 @@ Whisper, detection models and the Anthropic SDK are all first-class in Python.
 
 - Trade-off: more dependencies than a single-binary server.
 - Set aside: Go (Jupiter's stack): it has an Anthropic SDK, but no good local Whisper or detection libraries.
+
+### Decision: the desktop app can't open files or programs, by construction (2026-12-16)
+
+Tauri's starter app includes the "opener" plugin, which lets the web app open files, folders and programs on the PC. Kit must never do that (PRD non-goal), so the plugin is removed, the app's permissions are only Tauri's core set, and its content security policy allows only the app's own files. Tickets that connect to the Kit server (M1-05) or show camera video (M2-02) widen the policy by exactly what they need, each with a dated Decision.
+
+- Trade-off: every new kind of connection needs a deliberate policy change.
+- Set aside: Tauri's default of no policy at all.
+- To undo: not advised; this is the safety rule in code.
+
+### Decision: Rust checks run on Windows in CI (2026-12-16)
+
+`cargo clippy` compiles the Tauri app, which on Linux needs WebKitGTK system libraries. Kit only ships on Windows, so CI runs the Rust job on Windows, where Tauri needs nothing extra.
+
+- Trade-off: the Windows job is the slowest check (a few minutes, less with its cache).
+- Set aside: installing WebKitGTK on Linux runners and dev machines just to lint.
 
 ### Decision: Claude Opus 5.5 at low effort (2026-12-16)
 

@@ -41,20 +41,28 @@ How a change gets from an idea to `main`. The same rules apply to people and to 
 
 ## Checks before every PR
 
-Also run in CI from ticket M0-02.
+CI runs exactly these on every PR; all three jobs must pass before `main` accepts it.
+
+**Time:** about a minute locally; CI takes a few more (the Windows Rust job is the slowest).
 
 ```sh
-# server/
+# server/  (needs uv)
 uv run ruff format --check .
 uv run ruff check .
 uv run pyright
 uv run pytest
 
-# desktop/
-npm run typecheck && npm run lint && npm run format:check && npm test
+# desktop/  (needs Node.js LTS)
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
+
+# desktop/  (needs Rust; on Windows, or anywhere for fmt only)
 cargo fmt --check --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml -- -D warnings
 ```
+
+`cargo clippy` compiles the app, which on Linux needs Tauri's system libraries (WebKitGTK). Without them, run `cargo fmt` locally and let CI's Windows job run clippy.
+
+To fix formatting rather than check it: `uv run ruff format .` and `npm run format`.
 
 ## PR body
 
