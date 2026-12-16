@@ -189,6 +189,32 @@ The server refuses to start with a missing or short `KIT_CLIENT_TOKEN`, and its 
 
 - Trade-off: none worth noting; the generated token is 43 characters.
 
+### Decision: refusal fallbacks on, at Anthropic's recommended model (2026-12-16)
+
+Opus 5.5 can decline a question on policy grounds (for example cybersecurity). Kit's questions are electronics, so this should be rare, but a hobbyist asking about, say, a microcontroller's debug port could trip it. Every request sends `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`): on a decline, the API re-runs the question on the model Anthropic recommends for that kind of decline, in the same call. Only if every model declines does Kit answer `claude_refused`.
+
+- Trade-off: a fallback answer comes from a different model (Claude Opus 5 or 4.8 today) at its own price; the budget counts it.
+- Set aside: no fallback (more refusals for nothing); pinning a fallback model (needs updating when that model retires).
+- To undo: remove `fallbacks` and `betas` in `assistant/claude.py`.
+
+### Decision: the budget counts every attempt, at the highest rates when unsure (2026-12-16)
+
+Cost comes from each response's token usage, summed over every attempt it reports (a refused attempt plus its fallback), each at its own model's price. Attempts declined before any output are counted too, and a model missing from the price table is counted at the highest current rates with a warning. Kit may over-count by a fraction of a cent; it never under-counts. Prices live in `assistant/pricing.py`, checked against Anthropic's pricing on 2026-12-16.
+
+- Trade-off: the counter can drift slightly above the real bill. Check it against the Claude Console's usage page now and then.
+- Set aside: the Usage and Cost API (needs an admin key on the server, and lags by minutes).
+
+### Decision: the monthly spend lives in a small JSON file, for now (2026-12-16)
+
+`data/budget.json` holds only the month and the dollars spent, written atomically, so a restart doesn't reset the count. A damaged file stops Kit answering (a 500 naming the file) rather than silently starting from $0. Months are counted in UTC. M1-04 adds SQLite; the counter can move there if that's simpler then.
+
+- Trade-off: a second place the server keeps state, until M1-04.
+- Set aside: memory only (a restart would forget the spend); waiting for M1-04 (this ticket's done-when needs the cap working).
+
+### Decision: until Kit can hear, `/ask` never calls Claude (2026-12-16)
+
+The speech placeholder reports no speech, so `/ask` answers `no_speech` without calling Claude, instead of paying to send a made-up question. Typed questions go through `scripts/ask_claude.py`, which uses the same Claude code and budget. M1-02 replaces the placeholder.
+
 ### Decision: spoken replies in stage 2, not stage 4 (2026-12-16)
 
 With a headset on and eyes on the work, hearing the answer matters more than reading it. Sam asked for it early.

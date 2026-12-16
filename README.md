@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-16):** building stage 1. The server checks questions on `/ask` (M1-01); speech and Claude aren't connected yet. See [Status and known gaps](#status-and-known-gaps).
+> **Status (2026-12-16):** building stage 1. The server checks questions on `/ask` (M1-01) and answers them with Claude within the monthly budget (M1-03); it can't hear yet (M1-02). See [Status and known gaps](#status-and-known-gaps).
 
 ## Guides
 
@@ -47,12 +47,14 @@ Full tree and the recipes for adding things: [docs/repo-layout.md](docs/repo-lay
 
 ## Run it locally
 
-The server checks questions on `/ask` but can't answer them yet (speech and Claude come next); the app shows the empty layout.
+The server answers typed questions with Claude, but can't hear yet (speech recognition is next, M1-02); the app shows the empty layout.
 
 **Server** (any machine with [uv](https://docs.astral.sh/uv/)), about 5 minutes the first time:
 
 ```sh
-cp .env_example .env                   # then set KIT_CLIENT_TOKEN in .env, made with:
+cp .env_example .env                   # then fill in two values in .env:
+#   ANTHROPIC_API_KEY  from the Claude Console (platform.claude.com, API keys)
+#   KIT_CLIENT_TOKEN   made with:
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
 cd server
@@ -60,7 +62,16 @@ uv run --env-file ../.env kit-server   # listens on port 8700
 curl http://localhost:8700/health      # {"status":"ok","version":"0.1.0"}
 ```
 
-To send it a question, see [Try it with curl](docs/calling-kit.md#try-it-with-curl). If it stops with `KIT_CLIENT_TOKEN is not set`, the `.env` path is wrong or the value is empty.
+To call `/ask`, see [Try it with curl](docs/calling-kit.md#try-it-with-curl). If the server stops with `... is not set`, the `.env` path is wrong or that value is empty.
+
+**Ask Claude a typed question** (until Kit can hear; about $0.01 to $0.03 each, counted in the monthly budget):
+
+```sh
+cd server
+uv run --env-file ../.env python ../scripts/ask_claude.py "What's Ohm's law?"
+```
+
+It prints the answer, its cost and this month's spend. `Not answered: claude_unavailable` means Claude couldn't be reached; the server log line above it says why (often the API key).
 
 **Desktop app** (Windows, with [Node.js LTS](https://nodejs.org/) and [Rust](https://rustup.rs/)):
 

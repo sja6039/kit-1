@@ -2,7 +2,7 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-16):** `/ask` checks requests, auth and reason codes as below (M1-01). Speech (M1-02) and Claude (M1-03) aren't connected yet, so a valid question currently gets `claude_unavailable`. `/speak`, `/history`, `/notes` and `/track` come with later tickets.
+> **Status (2026-12-16):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03). Speech recognition isn't connected until M1-02, so for now every question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/speak`, `/history`, `/notes` and `/track` come with later tickets.
 
 ## Endpoint and auth
 
@@ -40,6 +40,8 @@ Always JSON with status 200 when the request was understood, whether or not Kit 
   "cost_usd": 0.043
 }
 ```
+
+`cost_usd` is what this question cost in Claude API use, in US dollars, including any tool turns and any refusal fallback to another model. It's already added to the month's total.
 
 **Not answered:**
 
@@ -138,10 +140,10 @@ curl -s http://localhost:8700/ask \
   -F audio=@question.wav -F session_id=test-1
 ```
 
-Real output today (2026-12-16), before speech and Claude are connected:
+Output today (2026-12-16), before speech recognition is connected (M1-02):
 
 ```json
-{"answered":false,"reason":"claude_unavailable","message":"Kit can't think yet: the Claude connection arrives with ticket M1-03."}
+{"answered":false,"reason":"no_speech","message":"I didn't hear anything. Hold the hotkey while you speak."}
 ```
 
 Add `-F image=@snapshot.jpg` to send a camera frame.
