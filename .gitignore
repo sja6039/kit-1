@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+
+# Node / Tauri
+node_modules/
+dist/
+target/
+
+# Models and captures (large / personal)
+models/
+captures/
+*.wav
+*.jpg
+*.png
+!docs/**/*.png
