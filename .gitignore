@@ -18,6 +18,8 @@ captures/
 *.jpg
 *.png
 !docs/**/*.png
+# The app's own icons, needed to build the Windows app.
+!desktop/src-tauri/icons/**
 
 # Server data (history and notes)
 server/data/
