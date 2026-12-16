@@ -43,6 +43,9 @@ sequenceDiagram
 | Claude | Official `anthropic` Python SDK, model `claude-opus-5-5` |
 | Speech to text | `faster-whisper` on CUDA 12 |
 | Images | Pillow |
+| Text to speech | A local voice model on the homelab: Kokoro first, Piper as the fallback (ticket M2-05 picks one) |
+| History and notes | SQLite through Python's built-in `sqlite3`, in the server's data folder |
+| Box tracking | An OpenCV object tracker (`opencv-python`) on the server; ticket M4-01 picks the tracker by testing (CSRT is the first candidate) |
 | Server checks | `ruff` (format and lint), `pyright` (strict types), `pytest` |
 | Desktop | Tauri 2, TypeScript (strict), React, Vite |
 | Desktop checks | `tsc`, `eslint`, `prettier`, `vitest`; `cargo fmt`, `cargo clippy` for the small Rust part |
@@ -52,6 +55,8 @@ Every library beyond these needs a dated Decision below.
 
 ## Decisions
 
+Decisions are listed by topic, not date. All of the first set were made with Sam on 2026-12-16.
+
 ### Decision: desktop app only, no phone (2026-12-16)
 
 Kit is for working at the desk, where both hands are busy and the camera can see the bench.
@@ -59,6 +64,21 @@ Kit is for working at the desk, where both hands are busy and the camera can see
 - Trade-off: no answers away from the desk.
 - Set aside: an installable web app for the phone. It would need remote access (Tailscale) and a second UI.
 - To undo: add a web client that calls the same `/ask` API; the server doesn't change.
+
+### Decision: Kit gets its own monitor, full screen (2026-12-16)
+
+Sam's hands are on the work, so Kit's view should always be there without switching windows, like a bench instrument.
+
+- Trade-off: needs a spare monitor; the layout is designed for a landscape screen, not a small window.
+- Set aside: an always-on-top side panel and a pop-up window. Both cover other work and hide the camera view.
+- To undo: the layout is fluid; run the app windowed.
+
+### Decision: headset for audio (2026-12-16)
+
+A headset mic hears Sam clearly over fans and fume extractors, which matters most for part numbers, and Kit's spoken replies go only to him.
+
+- Trade-off: Sam wears a headset at the desk.
+- Set aside: a desk mic (picks up tool noise) and the webcam mic (too far away when mounted overhead).
 
 ### Decision: Tauri for the desktop app (2026-12-16)
 
@@ -97,6 +117,28 @@ Kit's loop is short, needs a fast reply and runs tools on the homelab and the de
 - Trade-off: we write and test the loop (a few dozen lines).
 - Set aside: Anthropic's Managed Agents, which host the loop and a sandbox for you. That adds a hosted session per question and runtime billing, for tools that must run on our machines anyway.
 
+### Decision: live video on screen; Claude sees one frame per question (2026-12-16)
+
+Sam wants a live view of the desk, not snapshots. Showing video is free and local, but Claude reading video is not: at about $0.04 a frame, watching at one frame a second would cost roughly $140 an hour. So the app shows live video all the time, and sends Claude only the frame from the moment the hotkey is released.
+
+- Trade-off: Kit knows nothing about what happens between questions.
+- Set aside: Claude watching continuously (cost); a local vision model watching for risks (possible later on the Titan Xp, but a project of its own).
+- To undo: nothing to undo; any future watcher adds to this.
+
+### Decision: a local tracker keeps boxes on moving parts (2026-12-16)
+
+Claude finds a part once; then an OpenCV tracker on the server follows that patch of the image from frame to frame, at video speed and at no API cost. While boxes are on screen, the app streams frames (reduced to about 720p, 15 per second) to the server over a WebSocket, and the server streams back where each box is now. When the tracker loses a part, its box fades with "lost track".
+
+- Trade-off: boxes trail the video by roughly a tenth of a second on the home network; video leaves the PC (to the homelab only) while boxes are shown.
+- Set aside: tracking inside the app (no mature tracker for TypeScript or the webview; OpenCV through Rust is painful to build on Windows); asking Claude again on every move (cost and delay).
+- To undo: boxes stay pinned where Claude put them (stage 3 behaviour); the `/track` connection simply isn't opened.
+
+### Decision: style C (bench instrument), kept minimal (2026-12-16)
+
+Sam picked the bench instrument look and asked to keep it minimal: dark graphite, an amber accent, monospace readouts, one slim status line instead of readout tiles, and the live video taking most of the screen. All colors and type live in one theme file.
+
+- Set aside: the sci-fi HUD (A) and the light, clean style (B); both stay on the look options page.
+
 ### Decision: Claude draws the boxes; a local detector only if needed (2026-12-16)
 
 Claude can return bounding boxes as pixel coordinates on the image it was sent. That's the simplest path to F-4.
@@ -117,6 +159,34 @@ The server spends money on every question, so only Kit's own app may call it, ev
 
 - Trade-off: one more secret to set on both machines.
 - Set aside: no auth (any device on the network could run up the bill); full user accounts (only one user).
+
+### Decision: spoken replies in stage 2, not stage 4 (2026-12-16)
+
+With a headset on and eyes on the work, hearing the answer matters more than reading it. Sam asked for it early.
+
+- Trade-off: stage 2 grows; stage 4 shrinks.
+- To undo: move tickets M2-05 and M2-06 back to stage 4.
+
+### Decision: timers live in the desktop app (2026-12-16)
+
+A timer has to make a sound at the desk, and the app is what's at the desk. Claude returns a `set_timer` action; the app keeps the timer, and when it fires asks the server's `/speak` endpoint to say the reminder.
+
+- Trade-off: closing the app loses running timers (the app warns first).
+- Set aside: timers on the server. That needs a live connection pushing events to the app, which is more moving parts for the same result.
+
+### Decision: history and notes in SQLite on the server (2026-12-16)
+
+The project notebook and history must survive restarts and be searchable. SQLite is built into Python, needs no extra service, and the data stays on the homelab.
+
+- Trade-off: one file to back up on the homelab.
+- Set aside: notes in the Obsidian vault (possible later, as an export); a separate database server (more than one user needs).
+- To undo: the storage module is the only code that touches SQLite.
+
+### Decision: safety notes are a separate action (2026-12-16)
+
+Sam is new to electronics, so a risk must stand out from the answer, not hide in the middle of it. Claude returns safety notes through a `safety` action; the app shows them as a distinct callout and speaks them first.
+
+- Trade-off: the system prompt and test set must keep Claude flagging risks without crying wolf (F-8's limits).
 
 ### Decision: "Hey Kit" as the future wake phrase (2026-12-16)
 

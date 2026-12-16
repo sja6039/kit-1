@@ -68,7 +68,7 @@ The [template](../.github/pull_request_template.md) asks for:
 ## Secrets and personal data
 
 - `.env_example` lists setting names; values live in `.env`, which Git ignores.
-- Never put secret values, camera images, audio or transcripts in code, docs, logs, tests or commits. Refer to a secret by name (`KIT_CLIENT_TOKEN`).
+- Never put secret values, camera images, audio, history or notes in code, docs, logs, tests or commits. Refer to a secret by name (`KIT_CLIENT_TOKEN`).
 - GitHub push protection blocks known key formats, but it's a backstop, not the plan.
 
 ## Writing style
