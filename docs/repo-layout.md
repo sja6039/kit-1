@@ -1,8 +1,8 @@
 # Repo layout
 
-Where things live, and the recipes for adding to Kit. Folders marked *(M0-02)* are created by that ticket.
+Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-16):** layout agreed; code folders not created yet.
+> **Status (2026-12-16):** skeletons in place (M0-02).
 
 ## Tree
 
@@ -12,32 +12,38 @@ kit-1/
   CLAUDE.md                 # rules for coding agents
   LICENSE                   # MIT
   .env_example              # setting names only, never values
-  server/                   # (M0-02) Python server, runs on the homelab
-    pyproject.toml
+  server/                   # Python server, runs on the homelab
+    pyproject.toml          # dependencies and tool settings (ruff, pyright, pytest)
+    uv.lock                 # exact dependency versions
     src/kit_server/
       main.py               # wiring only: settings, tool registry, HTTP app
       settings.py           # reads .env into one typed Settings object
-      api/                  # HTTP routes, request checks, reason codes
-      assistant/            # Claude tool loop, system prompt, budget counter
-      tools/                # one file per tool, plus registry.py
-      speech/               # Whisper transcription and the local voice model
-      storage/              # SQLite: history and project notes (only module that touches the database)
-      vision/               # image fitting and coordinate scaling (pure, no I/O)
-      tracking/             # OpenCV tracker behind the /track WebSocket
+      api/app.py            # builds the HTTP app; routes, request checks, reason codes
+      assistant/            # (M1-03) Claude tool loop, system prompt, budget counter
+      tools/                # (M2-03) one file per tool, plus registry.py
+      speech/               # (M1-02) Whisper transcription and the local voice model
+      storage/              # (M1-04) SQLite: history and project notes (only module that touches the database)
+      vision/               # (M2-01) image fitting and coordinate scaling (pure, no I/O)
+      tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
-    Dockerfile
+    Dockerfile              # (M1-01)
     data/                   # SQLite database at runtime; git-ignored
-  desktop/                  # (M0-02) Tauri app for Windows
+  desktop/                  # Tauri app for Windows
+    package.json            # scripts: typecheck, lint, format, test, build
     src/                    # React UI
-      actions/              # one file per action handler, plus registry.ts
-      api/                  # client for the Kit server
-      video/                # live camera feed, question frame, box overlay
-    src-tauri/              # Rust: hotkey and window only
+      App.tsx               # the screen's layout
+      theme/                # the one home for colors and type (style C), plus a contrast check
+      actions/              # (M2-04) one file per action handler, plus registry.ts
+      api/                  # (M1-05) client for the Kit server
+      video/                # (M2-02) live camera feed, question frame, box overlay
+    src-tauri/              # Rust: window now, global hotkey from M1-05
+      tauri.conf.json       # window, security policy (CSP), bundle
+      capabilities/         # what the web app may ask Rust to do; core only for now
   docs/                     # one doc per job (see README Guides)
   scripts/                  # small scripts CI and setup run
   .github/
     pull_request_template.md
-    workflows/              # (M0-02) checks.yml
+    workflows/checks.yml    # every check, on every PR
 ```
 
 ## Rules
