@@ -74,7 +74,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Area | Homelab server | Desktop app |
 |---|---|---|
 | Push-to-talk questions | Planned | Planned |
-| Camera snapshot | Planned | Planned |
+| Kit sees the desk (one frame per question) | Planned | Planned |
 | Doc and link tabs | Planned | Planned |
 | Live video | n/a (stays on the desktop) | Planned |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
