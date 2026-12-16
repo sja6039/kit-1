@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-16):** skeletons in place (M0-02).
+> **Status (2026-12-16):** skeletons in place (M0-02); server `/ask` checks (M1-01).
 
 ## Tree
 
@@ -18,7 +18,14 @@ kit-1/
     src/kit_server/
       main.py               # wiring only: settings, tool registry, HTTP app
       settings.py           # reads .env into one typed Settings object
-      api/app.py            # builds the HTTP app; routes, request checks, reason codes
+      answers.py            # what Kit says back: answers, actions, reason codes
+      placeholders.py       # stand-ins for speech and Claude until M1-02 and M1-03; then deleted
+      api/
+        app.py              # builds the HTTP app and wires routes
+        ask.py              # POST /ask: request checks, then speech, then the assistant
+        auth.py             # the shared client token
+        errors.py           # one JSON shape for every error
+        uploads.py          # audio and image checks (pure)
       assistant/            # (M1-03) Claude tool loop, system prompt, budget counter
       tools/                # (M2-03) one file per tool, plus registry.py
       speech/               # (M1-02) Whisper transcription and the local voice model
@@ -26,7 +33,7 @@ kit-1/
       vision/               # (M2-01) image fitting and coordinate scaling (pure, no I/O)
       tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
-    Dockerfile              # (M1-01)
+    Dockerfile              # (stage 1, when the server first runs on the GPU host)
     data/                   # SQLite database at runtime; git-ignored
   desktop/                  # Tauri app for Windows
     package.json            # scripts: typecheck, lint, format, test, build
