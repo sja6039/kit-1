@@ -5,6 +5,7 @@ description = "KIT-1 server: speech, Claude and tools for the desk assistant. Ru
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.22.0",
     "fastapi>=0.168.1",
     "python-multipart>=0.0.34",
     "uvicorn>=0.58.0",
@@ -37,6 +38,9 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Async tests run without a marker; each gets its own event loop.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-q"
 # A warning today is a break tomorrow (e.g. a deprecated API), so fail on it now.
 filterwarnings = ["error"]
@@ -46,5 +50,6 @@ dev = [
     "httpx2>=2.18.1",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
 ]
