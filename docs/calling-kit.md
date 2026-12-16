@@ -51,11 +51,11 @@ Always JSON with status 200 when the request was understood, whether or not Kit 
 
 ## Actions
 
-The app carries these out in order. Box coordinates are pixels on the snapshot the app sent.
+The app carries these out in order. Box coordinates are pixels on the frame the app sent with the question.
 
 | `type` | Fields | What the app does |
 |---|---|---|
-| `highlight` | `boxes`: list of `{label, x, y, w, h}` | Draws labeled boxes on a frozen copy of the snapshot |
+| `highlight` | `boxes`: list of `{label, x, y, w, h}` | Draws labeled boxes on the live video; with `/track` open, they follow the parts |
 | `open_tab` | `url` (always `https://`), `title` | Opens the page in a new tab in the side panel |
 | `safety` | `message` | Shows a safety callout above the answer and speaks it first |
 | `set_timer` | `id`, `label`, `fire_at` (UTC time) | Starts a timer; when it fires, shows `label` and speaks it through `/speak` |
@@ -75,6 +75,16 @@ All need the same `Authorization` header.
 | `GET /notes?project=…&q=…` | Project notes, optionally searched | JSON list of `{id, project, text, noted_at}` |
 | `PATCH /notes/{id}` | Changes a note's `text` | The note |
 | `DELETE /notes/{id}` | Deletes one note | 204 |
+
+## Tracking boxes on live video (`/track`)
+
+A WebSocket the app opens only while boxes are on screen, so the boxes follow parts as they move. Planned for ticket M4-01.
+
+1. The app connects to `ws://<kit-server>:8700/track` with the same `Authorization` header.
+2. It sends one JSON message with the boxes to follow: `{"boxes": [{"id": "b1", "x": 412, "y": 188, "w": 96, "h": 40}], "frame_size": [1280, 720]}`, coordinates on the frames it will send.
+3. It sends video frames as binary JPEG messages, about 15 per second, at 1280×720 or smaller.
+4. The server answers each frame with where each box is now: `{"boxes": [{"id": "b1", "x": 418, "y": 190, "w": 96, "h": 40, "state": "tracking"}]}`. `state` is `tracking` or `lost`.
+5. The app closes the connection when the boxes are cleared. The server keeps no frames.
 
 ## Reason codes
 

@@ -2,7 +2,7 @@
 
 What Kit must do, what it won't, and the rules for building it without stopping to ask at every step.
 
-> **Status (2026-12-16):** agreed with Sam, including his answers on interface, hardware and abilities. Day-to-day status lives in the [README](../README.md#status-and-known-gaps).
+> **Status (2026-12-16):** agreed with Sam, including his answers on interface, hardware, abilities, live video and look. Day-to-day status lives in the [README](../README.md#status-and-known-gaps).
 
 ## Goal
 
@@ -30,14 +30,15 @@ These are out of scope. Don't build them unless this doc changes.
 - Controlling the PC: Kit never opens local files, runs programs or types into other apps
 - Storing camera images or audio, anywhere. (Text history and notes are stored on the homelab only: see F-10, F-11.)
 - Seeing the PC screen (possible later; needs a PRD change)
-- Live video understanding (boxes that follow parts) before stage 5
+- Claude watching the video continuously. It looks only at the frame from the moment Sam asks; about $0.04 a frame makes watching cost roughly $140 an hour. (A local model watching for risks between questions is a possible later feature.)
 - Training or fine-tuning models
 
 ## Interface
 
-- **Kit gets its own monitor, full screen**: camera view, boxes, answer and tabs are always visible, like a bench instrument.
+- **Kit gets its own monitor, full screen**: live video, boxes, answer and tabs are always visible, like a bench instrument.
+- **Live video, always on:** the camera feed plays continuously, and highlight boxes sit on the live video, following parts as they move.
 - **Hold to talk:** hold the hotkey while speaking, release to send.
-- **Look:** Sam picks one of three styles (sci-fi HUD, clean and minimal, bench instrument) from the look options page. Until he does, build the plain layout and keep colors and type in one theme file so the chosen look drops in.
+- **Look:** the bench instrument style (option C), kept minimal: dark graphite, an amber accent, monospace readouts, very little chrome, and the video as the biggest thing on screen. Colors and type live in one theme file.
 
 ## Features
 
@@ -52,13 +53,14 @@ Hold a hotkey, speak, release; the answer appears on Kit's monitor.
 - With nothing said, the screen shows the `no_speech` message from the server, not an error.
 - Median time from releasing the hotkey to the answer text is under **4 seconds** for a voice-only question (measured over 20 questions).
 
-### F-2 Show Kit the desk
+### F-2 Live video and showing Kit the desk
 
-Kit sees the desk when you ask.
+The desk is always on screen as live video, and Kit looks at it when you ask.
 
-- A camera toggle in the app; when on, a frame from the chosen camera is taken at the moment you release the hotkey and sent with the question.
-- A visible indicator shows whenever the camera is on.
-- Snapshots exist only in memory for that one question. Nothing is written to disk on either machine.
+- When the camera is on, its live video fills the main area of Kit's monitor at the camera's full frame rate, with no visible delay.
+- The frame at the moment you release the hotkey is sent with the question. Only that one frame goes to Claude.
+- A visible indicator shows whenever the camera is on, and a camera toggle turns it off.
+- Video and frames exist only in memory. Nothing is written to disk on either machine.
 - Kit answers questions about what's in view: it can name a common component, read a part marking that's legible in the snapshot, and read resistor color bands in good light.
 
 ### F-3 Open docs and links
@@ -69,12 +71,14 @@ Kit opens useful pages beside the camera view.
 - Only `https://` URLs open. Anything else is refused by the server and the app.
 - Asking "what's this chip?" with a legible marking in view gives the part name and opens a datasheet for it.
 
-### F-4 Point at parts
+### F-4 Point at parts on live video
 
-Kit draws boxes around what it's talking about.
+Kit draws boxes around what it's talking about, on the live video.
 
-- Boxes and short labels appear on a frozen copy of the snapshot the question was asked with.
-- Boxes clear when the next question starts.
+- Boxes and short labels appear on the live video, over the parts Kit means.
+- When a part moves (the board slides, the camera bumps), its box follows it.
+- If a part leaves the frame or is covered, its box fades out with a short "lost track" note, rather than pointing at the wrong place.
+- Boxes clear when the next question starts, or when Sam dismisses them.
 - On the box test set (at least 20 desk photos with the right answer marked by hand), the box contains the right part for at least **80%** of questions.
 
 ### F-5 Spoken replies
@@ -127,7 +131,7 @@ Kit keeps notes per project.
 
 ### Later
 
-Sam wants Kit to keep growing. Ideas to consider after these features (each needs a PRD change): a parts inventory, seeing the PC screen, guided step-by-step projects, writing notes into Obsidian.
+Sam wants Kit to keep growing. Ideas to consider after these features (each needs a PRD change): a parts inventory, seeing the PC screen, guided step-by-step projects, writing notes into Obsidian, and a local model that watches the video for risks between questions.
 
 ## Constraints
 
@@ -141,7 +145,7 @@ Sam wants Kit to keep growing. Ideas to consider after these features (each need
 | Network | Server listens on the home network only; every request needs the shared client token |
 | Secrets | The Claude API key and client token live in `.env` on the server (and the token on the desktop); never in Git, logs or docs |
 | Spend | Development and testing stay under **$20 / month** of Claude API use |
-| Privacy | Images and audio go to the Claude API only when Sam asks a question, and are never stored. Text history and notes stay on the homelab. |
+| Privacy | Live video goes no further than the homelab (only while boxes are being tracked). One frame and the audio go to the Claude API only when Sam asks a question. Nothing visual or audio is ever stored. Text history and notes stay on the homelab. |
 
 ## Working on this without asking
 
@@ -192,7 +196,6 @@ Build with the default; Sam can change it later.
 
 | Question | Default |
 |---|---|
-| Visual style | Sam picks A, B or C from the look options page; until then a plain layout with a swappable theme |
 | Push-to-talk hotkey | `Ctrl+Shift+Space`, changeable in settings |
 | Open docs in-app or in the normal browser? | In-app tabs |
 | Click before a tab opens? | No (`https://` only is the safety rule) |

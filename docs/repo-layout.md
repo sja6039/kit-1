@@ -23,6 +23,7 @@ kit-1/
       speech/               # Whisper transcription and the local voice model
       storage/              # SQLite: history and project notes (only module that touches the database)
       vision/               # image fitting and coordinate scaling (pure, no I/O)
+      tracking/             # OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
     Dockerfile
     data/                   # SQLite database at runtime; git-ignored
@@ -30,6 +31,7 @@ kit-1/
     src/                    # React UI
       actions/              # one file per action handler, plus registry.ts
       api/                  # client for the Kit server
+      video/                # live camera feed, question frame, box overlay
     src-tauri/              # Rust: hotkey and window only
   docs/                     # one doc per job (see README Guides)
   scripts/                  # small scripts CI and setup run

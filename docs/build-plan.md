@@ -22,7 +22,7 @@ M0-01 needs the Proxmox host or `sudo`, so Sam does it; Claude writes `docs/new-
 | M1-02 | Server: Whisper transcription on the GPU | A test clip transcribes correctly; `no_speech` on silence |
 | M1-03 | Server: Claude tool loop (no tools yet), system prompt ("How Kit should talk"), refusal handling, budget counter | Answers a text question; `budget_reached` when over the cap (tests use a fake Claude) |
 | M1-04 | Server: storage module (SQLite) and history; `GET /history` | Every answered question is saved; search works; delete-all works |
-| M1-05 | Desktop: full-screen Tauri app with push-to-talk hotkey, recording, transcript, answer view, history panel; theme in one file | Sam asks "Kit, what's Ohm's law?" and gets an answer on Kit's monitor |
+| M1-05 | Desktop: full-screen Tauri app with push-to-talk hotkey, recording, transcript, answer view, history panel; style C minimal theme in one file | Sam asks "Kit, what's Ohm's law?" and gets an answer on Kit's monitor |
 | M1-06 | Measure: 20 voice-only questions, record median time and cost in the README | Median under 4 seconds, or a note on what's slow |
 
 ## Stage 2: Camera, tabs and voice (F-2, F-3, F-5, F-8, F-9)
@@ -30,7 +30,7 @@ M0-01 needs the Proxmox host or `sudo`, so Sam does it; Claude writes `docs/new-
 | Ticket | Work | Done when |
 |---|---|---|
 | M2-01 | Server: `vision` module (fit image for Claude, scale coordinates back), fully unit tested | Tests cover landscape, portrait, small and oversized images |
-| M2-02 | Desktop: camera picker, on/off toggle with indicator, snapshot on hotkey release | Snapshot reaches the server; nothing written to disk |
+| M2-02 | Desktop: live video on Kit's monitor, camera picker, on/off toggle with indicator; the frame at hotkey release goes with the question | Video plays smoothly; the question frame reaches the server; nothing written to disk |
 | M2-03 | Server: `open_tab` and `find_datasheet` tools, Anthropic web search tool | "What's this chip?" returns a datasheet link |
 | M2-04 | Desktop: tab panel; `open_tab` action handler (https only) | Datasheet opens in a tab beside the camera view |
 | M2-05 | Server: local voice model on the GPU (Kokoro, else Piper) behind `POST /speak` | Speech for a short answer in under 1.5 seconds |
@@ -39,26 +39,27 @@ M0-01 needs the Proxmox host or `sudo`, so Sam does it; Claude writes `docs/new-
 | M2-08 | Desktop: safety callout, spoken first | Safety notes stand out and are heard before the answer |
 | M2-09 | Server: `set_timer` and `cancel_timer` actions, running timers read from the request; desktop: keeps timers, sends them with each question, fires reminders through `/speak`, warns on close | "Remind me in 1 minute" speaks after a minute; "what timers are running?" lists it |
 
-## Stage 3: Point at parts and notebook (F-4, F-10)
+## Stage 3: Point at parts and notebook (F-4 pinned boxes, F-10)
 
 | Ticket | Work | Done when |
 |---|---|---|
 | M3-01 | Box test set: 20+ desk photos with right answers marked, and a scoring script (runs only on request; costs money) | Script prints the hit rate and cost |
 | M3-02 | Server: `highlight` tool, coordinates scaled back to the snapshot | Boxes come back in snapshot pixels |
-| M3-03 | Desktop: frozen snapshot view with labeled boxes, cleared on the next question | Boxes appear on the right parts |
-| M3-04 | Measure against the test set; record the hit rate in the README | 80% or better, or open M4-03 |
+| M3-03 | Desktop: labeled boxes drawn on the live video where Claude put them (pinned), cleared on the next question or dismissed | Boxes appear on the right parts while nothing moves |
+| M3-04 | Measure against the test set; record the hit rate in the README | 80% or better, or open M4-05 |
 | M3-05 | Server: project notebook tools (start/switch project, add note, search notes) on the storage module | "What did I wire to pin 4?" finds the note |
 | M3-06 | Desktop: notes panel to list, edit and delete notes | Sam can fix a wrong note by hand |
 
-## Stage 4: Polish (F-6)
+## Stage 4: Boxes follow parts, and polish (F-4 tracking, F-6)
 
-| Ticket | Work |
-|---|---|
-| M4-01 | Follow-up questions within a session |
-| M4-02 | Settings screen: hotkey, camera, mute, speak the "why", effort, delete history |
-| M4-03 | Only if M3-04 missed 80%: local detector on the Titan Xp to tighten boxes |
-| M4-04 | Apply the visual style Sam picked |
+| Ticket | Work | Done when |
+|---|---|---|
+| M4-01 | Server: `/track` WebSocket with an OpenCV tracker; pick the tracker by testing on generated moving-image sequences (no recorded video) | Tests show boxes following a moving shape and reporting `lost` when it leaves |
+| M4-02 | Desktop: stream frames to `/track` while boxes are shown; move boxes as updates arrive; fade with "lost track" | Sliding the breadboard moves the box with it |
+| M4-03 | Follow-up questions within a session | "And the one next to it?" works |
+| M4-04 | Settings screen: hotkey, camera, mute, speak the "why", effort, delete history | Every setting survives a restart |
+| M4-05 | Only if M3-04 missed 80%: local detector on the Titan Xp to tighten boxes | Test set hit rate 80% or better |
 
 ## Stage 5: Later (needs a PRD change first)
 
-Live overlay that follows parts, "Hey Kit" wake word, local-only mode, parts inventory, seeing the PC screen, guided projects, notes into Obsidian.
+A local model watching the video for risks between questions, "Hey Kit" wake word, local-only mode, parts inventory, seeing the PC screen, guided projects, notes into Obsidian.

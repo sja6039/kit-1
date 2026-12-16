@@ -60,7 +60,8 @@ Not yet: ticket M0-02 adds the checks and CI. The commands will be listed in [do
 | Push-to-talk questions | Planned | Planned |
 | Camera snapshot | Planned | Planned |
 | Doc and link tabs | Planned | Planned |
-| Highlight boxes | Planned | Planned |
+| Live video | n/a (stays on the desktop) | Planned |
+| Highlight boxes (pinned, then following parts) | Planned | Planned |
 | Spoken replies | Planned | Planned |
 | Safety callouts | Planned | Planned |
 | Timers and reminders | Planned | Planned |

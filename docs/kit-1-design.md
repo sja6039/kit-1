@@ -45,6 +45,7 @@ sequenceDiagram
 | Images | Pillow |
 | Text to speech | A local voice model on the homelab: Kokoro first, Piper as the fallback (ticket M2-05 picks one) |
 | History and notes | SQLite through Python's built-in `sqlite3`, in the server's data folder |
+| Box tracking | An OpenCV object tracker (`opencv-python`) on the server; ticket M4-01 picks the tracker by testing (CSRT is the first candidate) |
 | Server checks | `ruff` (format and lint), `pyright` (strict types), `pytest` |
 | Desktop | Tauri 2, TypeScript (strict), React, Vite |
 | Desktop checks | `tsc`, `eslint`, `prettier`, `vitest`; `cargo fmt`, `cargo clippy` for the small Rust part |
@@ -115,6 +116,28 @@ Kit's loop is short, needs a fast reply and runs tools on the homelab and the de
 
 - Trade-off: we write and test the loop (a few dozen lines).
 - Set aside: Anthropic's Managed Agents, which host the loop and a sandbox for you. That adds a hosted session per question and runtime billing, for tools that must run on our machines anyway.
+
+### Decision: live video on screen; Claude sees one frame per question (2026-12-16)
+
+Sam wants a live view of the desk, not snapshots. Showing video is free and local, but Claude reading video is not: at about $0.04 a frame, watching at one frame a second would cost roughly $140 an hour. So the app shows live video all the time, and sends Claude only the frame from the moment the hotkey is released.
+
+- Trade-off: Kit knows nothing about what happens between questions.
+- Set aside: Claude watching continuously (cost); a local vision model watching for risks (possible later on the Titan Xp, but a project of its own).
+- To undo: nothing to undo; any future watcher adds to this.
+
+### Decision: a local tracker keeps boxes on moving parts (2026-12-16)
+
+Claude finds a part once; then an OpenCV tracker on the server follows that patch of the image from frame to frame, at video speed and at no API cost. While boxes are on screen, the app streams frames (reduced to about 720p, 15 per second) to the server over a WebSocket, and the server streams back where each box is now. When the tracker loses a part, its box fades with "lost track".
+
+- Trade-off: boxes trail the video by roughly a tenth of a second on the home network; video leaves the PC (to the homelab only) while boxes are shown.
+- Set aside: tracking inside the app (no mature tracker for TypeScript or the webview; OpenCV through Rust is painful to build on Windows); asking Claude again on every move (cost and delay).
+- To undo: boxes stay pinned where Claude put them (stage 3 behaviour); the `/track` connection simply isn't opened.
+
+### Decision: style C (bench instrument), kept minimal (2026-12-16)
+
+Sam picked the bench instrument look and asked to keep it minimal: dark graphite, an amber accent, monospace readouts, one slim status line instead of readout tiles, and the live video taking most of the screen. All colors and type live in one theme file.
+
+- Set aside: the sci-fi HUD (A) and the light, clean style (B); both stay on the look options page.
 
 ### Decision: Claude draws the boxes; a local detector only if needed (2026-12-16)
 
