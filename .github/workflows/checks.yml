@@ -1,0 +1,97 @@
+# Runs every check from docs/contributing.md on each PR into main and each push to main.
+# All three jobs are required checks on main (branch protection), so nothing merges red.
+name: checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Read-only: these jobs only check code; they never write to the repo.
+permissions:
+  contents: read
+
+# A newer push to the same PR makes older runs pointless.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: server
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install (exact versions from uv.lock)
+        run: uv sync --locked
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Lint
+        run: uv run ruff check .
+      - name: Types
+        run: uv run pyright
+      - name: Tests
+        run: uv run pytest
+
+  desktop-web:
+    name: desktop (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install (exact versions from package-lock.json)
+        run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Format
+        run: npm run format:check
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  # On Windows because that's where Kit runs, and Tauri on Linux needs extra system libraries.
+  desktop-rust:
+    name: desktop (Rust, Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      # Tauri embeds the built web app at compile time, so clippy needs dist/ to exist.
+      - name: Build the web app
+        run: |
+          npm ci
+          npm run build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Format
+        run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
+      - name: Lint
+        run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml -- -D warnings
