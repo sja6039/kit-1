@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-16):** scaffolding. Server and desktop skeletons with all checks in CI (M0-02); no features yet. See [Status and known gaps](#status-and-known-gaps).
+> **Status (2026-12-16):** building stage 1. The server checks questions on `/ask` (M1-01); speech and Claude aren't connected yet. See [Status and known gaps](#status-and-known-gaps).
 
 ## Guides
 
@@ -47,15 +47,20 @@ Full tree and the recipes for adding things: [docs/repo-layout.md](docs/repo-lay
 
 ## Run it locally
 
-Both parts are skeletons so far: the server answers `/health`, and the app shows the empty layout.
+The server checks questions on `/ask` but can't answer them yet (speech and Claude come next); the app shows the empty layout.
 
-**Server** (any machine with [uv](https://docs.astral.sh/uv/)):
+**Server** (any machine with [uv](https://docs.astral.sh/uv/)), about 5 minutes the first time:
 
 ```sh
+cp .env_example .env                   # then set KIT_CLIENT_TOKEN in .env, made with:
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+
 cd server
-uv run kit-server                      # listens on port 8700
+uv run --env-file ../.env kit-server   # listens on port 8700
 curl http://localhost:8700/health      # {"status":"ok","version":"0.1.0"}
 ```
+
+To send it a question, see [Try it with curl](docs/calling-kit.md#try-it-with-curl). If it stops with `KIT_CLIENT_TOKEN is not set`, the `.env` path is wrong or the value is empty.
 
 **Desktop app** (Windows, with [Node.js LTS](https://nodejs.org/) and [Rust](https://rustup.rs/)):
 

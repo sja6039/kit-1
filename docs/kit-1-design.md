@@ -176,6 +176,19 @@ The server spends money on every question, so only Kit's own app may call it, ev
 - Trade-off: one more secret to set on both machines.
 - Set aside: no auth (any device on the network could run up the bill); full user accounts (only one user).
 
+### Decision: `/ask` checks the token before reading anything, and keeps uploads in memory (2026-12-16)
+
+FastAPI normally parses form fields before running auth, and Starlette writes uploads over 1 MB to a temporary file. Together, that would let a caller without the token make Kit read and parse uploads, and would put audio and camera frames on disk, which the PRD forbids. So `/ask` takes the raw request: the token check runs first, then the body is read into memory with a cap of about 12 MB and parsed without ever spilling to disk. Tests check both.
+
+- Trade-off: about 25 lines of our own form handling instead of FastAPI's form parameters, and up to 12 MB of memory per request in flight (fine for one user).
+- Set aside: FastAPI form parameters (the two problems above); a reverse proxy to enforce size limits (another moving part for one user).
+
+### Decision: the client token is at least 32 characters (2026-12-16)
+
+The server refuses to start with a missing or short `KIT_CLIENT_TOKEN`, and its error says how to make a good one. That stops a placeholder like `changeme` from guarding the API budget. Comparison is constant-time, and the settings object never prints the token.
+
+- Trade-off: none worth noting; the generated token is 43 characters.
+
 ### Decision: spoken replies in stage 2, not stage 4 (2026-12-16)
 
 With a headset on and eyes on the work, hearing the answer matters more than reading it. Sam asked for it early.

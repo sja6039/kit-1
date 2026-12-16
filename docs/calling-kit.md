@@ -2,12 +2,14 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-16):** planned contract; not implemented yet. Ticket M1-01 builds it. The example below is illustrative until then, and gets replaced with a real call.
+> **Status (2026-12-16):** `/ask` checks requests, auth and reason codes as below (M1-01). Speech (M1-02) and Claude (M1-03) aren't connected yet, so a valid question currently gets `claude_unavailable`. `/speak`, `/history`, `/notes` and `/track` come with later tickets.
 
 ## Endpoint and auth
 
 - `POST http://<kit-server>:8700/ask`, on the home network only
 - Header `Authorization: Bearer <token>`, where the token is `KIT_CLIENT_TOKEN` from the server's `.env`
+- The token must be at least 32 characters; the server won't start without one. Make one with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`
+- The token is checked before the request body is read, so a request without it costs nothing
 - Never put the token in a URL or a log line. A leaked token lets anyone on the network spend the API budget; change it on both machines if that happens.
 
 ## Request
@@ -18,8 +20,8 @@ How the desktop app (or a script) asks Kit a question, and what comes back, plus
 |---|---|---|---|---|
 | `audio` | file | Yes | WAV, 16 kHz mono, up to 60 seconds | `question.wav` |
 | `image` | file | No | JPEG or PNG, up to 10 MB. Leave out when the camera is off. | `snapshot.jpg` |
-| `session_id` | string | Yes | One ID per app session; groups follow-up questions | `"b1f0…"` |
-| `timers` | JSON string | No | The app's running timers, so Kit can list or cancel them: list of `{id, label, fire_at}` | `[{"id":"t1","label":"check the glue","fire_at":"2026-12-16T18:10:00Z"}]` |
+| `session_id` | string | Yes | One ID per app session; groups follow-up questions. 1 to 100 letters, digits, `-` or `_` | `"b1f0…"` |
+| `timers` | JSON string | No | The app's running timers, so Kit can list or cancel them: list of at most 50 `{id, label, fire_at}`; `fire_at` must include a time zone (`Z` for UTC) | `[{"id":"t1","label":"check the glue","fire_at":"2026-12-16T18:10:00Z"}]` |
 
 ## Response
 
@@ -104,14 +106,42 @@ Check them in this order.
 | Status | Meaning | What to do |
 |---|---|---|
 | 401 | Missing or wrong token | Check `KIT_CLIENT_TOKEN` matches on both machines |
-| 400 | A field is missing or breaks the rules above | The body says which field; fix the request |
-| 413 | Audio or image too large | Shorten the recording or shrink the snapshot |
-| 500 | Server bug | The body has a short id; find it in the server log |
+| 400 | A field is missing or breaks the rules above, or the body isn't `multipart/form-data` | The body says which field; fix the request |
+| 413 | Audio over 60 seconds, image over 10 MB, or the whole request over about 12 MB | Shorten the recording or shrink the snapshot |
+| 500 | Server bug | The body has a short `error_id`; find it in the server log |
+
+Every error has the same JSON body. `field` names the request field (or `request` for the body as a whole):
+
+```json
+{"error": "bad_request", "field": "session_id", "message": "session_id is required: 1 to 100 letters, digits, - or _"}
+```
+
+| `error` | Status |
+|---|---|
+| `unauthorized` | 401 |
+| `bad_request` | 400 |
+| `too_large` | 413 |
+| `server_error` | 500 (has `error_id` instead of `field`) |
+
+Audio in the wrong format (not 16 kHz, mono, 16-bit WAV) is a 400 that says what it got. Audio that can't be decoded at all is `audio_unreadable` (200), because that's a recording problem the app can retry.
 
 ## Try it with curl
 
+**Time:** 2 minutes, with the server running (README, "Run it locally").
+
 ```sh
-curl -s http://kit-server:8700/ask \
+# A one-second silent test clip in the right format
+python3 -c "import wave; w=wave.open('question.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(bytes(32000)); w.close()"
+
+curl -s http://localhost:8700/ask \
   -H "Authorization: Bearer $KIT_CLIENT_TOKEN" \
-  -F audio=@question.wav -F image=@snapshot.jpg -F session_id=test-1
+  -F audio=@question.wav -F session_id=test-1
 ```
+
+Real output today (2026-12-16), before speech and Claude are connected:
+
+```json
+{"answered":false,"reason":"claude_unavailable","message":"Kit can't think yet: the Claude connection arrives with ticket M1-03."}
+```
+
+Add `-F image=@snapshot.jpg` to send a camera frame.

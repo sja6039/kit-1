@@ -15,6 +15,14 @@ DEFAULT_PORT = 8700
 DEFAULT_HOST = "0.0.0.0"  # noqa: S104
 
 
+# 32 characters: about 190 bits from `secrets.token_urlsafe(32)` (43 characters), far beyond
+# guessing over a home network. Shorter tokens are refused so a placeholder like "changeme"
+# can't slip into use.
+MIN_CLIENT_TOKEN_LENGTH = 32
+
+HOW_TO_MAKE_ONE = 'Generate one with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"'
+
+
 class SettingsError(ValueError):
     """A setting is missing or invalid. The message names the setting and how to fix it."""
 
@@ -23,6 +31,7 @@ class SettingsError(ValueError):
 class Settings:
     host: str
     port: int
+    client_token: str
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -30,7 +39,24 @@ class Settings:
         return cls(
             host=env.get("KIT_HOST", DEFAULT_HOST),
             port=_parse_port(env.get("KIT_PORT", str(DEFAULT_PORT))),
+            client_token=_parse_client_token(env.get("KIT_CLIENT_TOKEN", "")),
         )
+
+    def __repr__(self) -> str:
+        # Never print the token, e.g. if settings end up in a log or a traceback.
+        return f"Settings(host={self.host!r}, port={self.port}, client_token=<hidden>)"
+
+
+def _parse_client_token(raw: str) -> str:
+    token = raw.strip()
+    if not token:
+        raise SettingsError(f"KIT_CLIENT_TOKEN is not set. {HOW_TO_MAKE_ONE}")
+    if len(token) < MIN_CLIENT_TOKEN_LENGTH:
+        raise SettingsError(
+            f"KIT_CLIENT_TOKEN must be at least {MIN_CLIENT_TOKEN_LENGTH} characters, "
+            f"got {len(token)}. {HOW_TO_MAKE_ONE}"
+        )
+    return token
 
 
 def _parse_port(raw: str) -> int:
