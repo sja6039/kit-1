@@ -4,7 +4,7 @@ __pycache__/
 .venv/
 .env
 .env.*
-!.env.example
+!.env_example
 
 # Node / Tauri
 node_modules/

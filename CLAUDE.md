@@ -1,18 +1,29 @@
 # KIT-1: agent instructions
 
-KIT-1 ("Kit") is a desktop voice + vision assistant for an electronics bench. Read `docs/design.md` and `docs/plan.md` first; build stages in order.
+KIT-1 ("Kit") is a desktop voice and vision assistant for an electronics desk: a Tauri app on Windows and a Python server on a homelab GPU.
 
-## Layout
+## Read these first, in order
 
-- `desktop/`: Tauri 2 + TypeScript app for Windows (hotkey, mic, camera, box overlay, tabs)
-- `server/`: Python + FastAPI on the homelab (Whisper on the Titan Xp, Claude API, tools)
+1. [docs/prd.md](docs/prd.md): what to build, what not to, and **when to decide alone vs. ask Sam**
+2. [docs/kit-1-design.md](docs/kit-1-design.md): the stack and the dated decisions
+3. [docs/build-plan.md](docs/build-plan.md): tickets, in order
+4. [docs/contributing.md](docs/contributing.md): workflow, code conventions, checks
+5. [docs/repo-layout.md](docs/repo-layout.md) and [docs/calling-kit.md](docs/calling-kit.md) when touching those areas
 
-## Rules
+When docs disagree, the newest dated Decision in the design doc wins, then the PRD, then the build plan.
 
-1. **The Claude API key lives only on the server**, in its environment. Never in Git, never in the desktop app.
-2. **Use the official `anthropic` Python SDK** with model `claude-opus-5-5` unless Sam picks another. Check current API details against the docs; don't rely on memory.
-3. **Resize snapshots to Claude's processing size before sending**, and scale returned box coordinates back. Never let the API resize silently.
-4. **`open_tab` accepts only `https://` URLs.** Kit never opens local files or runs programs on the desktop.
-5. **No camera images, audio or transcripts in Git, logs or test fixtures.** Use synthetic test images.
-6. **GPU is a Pascal Titan Xp (12 GB):** CUDA 12 builds only; no libraries that need newer GPUs (e.g. vLLM).
-7. Don't add libraries or services that aren't in `docs/design.md` without asking.
+## How to work
+
+- One ticket per PR, branched from `main`, ticket ID in the title. **Open the PR; never merge it.** Then start the next ticket that doesn't depend on unmerged work.
+- Finish each ticket to the PRD's [definition of done](docs/prd.md#definition-of-done-every-ticket), including docs in the same PR.
+- Follow the PRD's "Decide alone" and "Always ask Sam first" lists. Record significant choices as a dated Decision in the design doc.
+
+## Non-negotiable rules
+
+1. **Secrets live only in `.env`.** The Claude API key is on the server only. Never in Git, the desktop app, logs or docs.
+2. **No camera images, audio or transcripts** in Git, logs, test fixtures or anywhere on disk. Tests use synthetic images and generated audio.
+3. **Stay in budget:** $20 / month of Claude API use; ask before any single run likely to cost over $5. Tests never call the real API.
+4. **Use the official `anthropic` Python SDK** and check current API details against Anthropic's docs, not memory.
+5. **Resize snapshots before sending to Claude, and scale boxes back.** Never let the API resize silently.
+6. **`open_tab` accepts only `https://` URLs.** Kit never opens local files or runs programs on the desktop.
+7. **Pascal GPU (Titan Xp, 12 GB):** CUDA 12 builds only.
