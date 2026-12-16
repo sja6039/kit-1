@@ -1,6 +1,6 @@
 # Calling the Kit server
 
-How the desktop app (or a script) asks Kit a question, and what comes back.
+How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
 > **Status (2026-12-16):** planned contract; not implemented yet. Ticket M1-01 builds it. The example below is illustrative until then, and gets replaced with a real call.
 
@@ -19,6 +19,7 @@ How the desktop app (or a script) asks Kit a question, and what comes back.
 | `audio` | file | Yes | WAV, 16 kHz mono, up to 60 seconds | `question.wav` |
 | `image` | file | No | JPEG or PNG, up to 10 MB. Leave out when the camera is off. | `snapshot.jpg` |
 | `session_id` | string | Yes | One ID per app session; groups follow-up questions | `"b1f0…"` |
+| `timers` | JSON string | No | The app's running timers, so Kit can list or cancel them: list of `{id, label, fire_at}` | `[{"id":"t1","label":"check the glue","fire_at":"2026-12-16T18:10:00Z"}]` |
 
 ## Response
 
@@ -56,8 +57,24 @@ The app carries these out in order. Box coordinates are pixels on the snapshot t
 |---|---|---|
 | `highlight` | `boxes`: list of `{label, x, y, w, h}` | Draws labeled boxes on a frozen copy of the snapshot |
 | `open_tab` | `url` (always `https://`), `title` | Opens the page in a new tab in the side panel |
+| `safety` | `message` | Shows a safety callout above the answer and speaks it first |
+| `set_timer` | `id`, `label`, `fire_at` (UTC time) | Starts a timer; when it fires, shows `label` and speaks it through `/speak` |
+| `cancel_timer` | `id` | Stops that timer |
 
-An unknown `type` is skipped, so a newer server works with an older app.
+When several actions come back, the app runs `safety` first, then the rest in order. An unknown `type` is skipped, so a newer server works with an older app.
+
+## Other endpoints
+
+All need the same `Authorization` header.
+
+| Endpoint | Does | Returns |
+|---|---|---|
+| `POST /speak` | Turns `{"text": "…"}` into speech with the local voice model | `audio/wav` |
+| `GET /history?q=…` | Past questions and answers, newest first; `q` searches them | JSON list of `{asked_at, transcript, text}` |
+| `DELETE /history` | Deletes all history | 204 |
+| `GET /notes?project=…&q=…` | Project notes, optionally searched | JSON list of `{id, project, text, noted_at}` |
+| `PATCH /notes/{id}` | Changes a note's `text` | The note |
+| `DELETE /notes/{id}` | Deletes one note | 204 |
 
 ## Reason codes
 

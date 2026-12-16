@@ -1,6 +1,6 @@
 # KIT-1
 
-A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers, boxes the parts it means and opens their datasheets. It answers to **"Kit"**.
+A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
 > **Status (2026-12-16):** planning. The requirements, design and build plan are written; no code yet. See [Status and known gaps](#status-and-known-gaps).
 
@@ -62,6 +62,10 @@ Not yet: ticket M0-02 adds the checks and CI. The commands will be listed in [do
 | Doc and link tabs | Planned | Planned |
 | Highlight boxes | Planned | Planned |
 | Spoken replies | Planned | Planned |
+| Safety callouts | Planned | Planned |
+| Timers and reminders | Planned | Planned |
+| Project notebook | Planned | Planned |
+| History | Planned | Planned |
 
 Known gaps (2026-12-16): the homelab has no GPU container or Docker yet (stage 0).
 

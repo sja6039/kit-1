@@ -43,6 +43,8 @@ sequenceDiagram
 | Claude | Official `anthropic` Python SDK, model `claude-opus-5-5` |
 | Speech to text | `faster-whisper` on CUDA 12 |
 | Images | Pillow |
+| Text to speech | A local voice model on the homelab: Kokoro first, Piper as the fallback (ticket M2-05 picks one) |
+| History and notes | SQLite through Python's built-in `sqlite3`, in the server's data folder |
 | Server checks | `ruff` (format and lint), `pyright` (strict types), `pytest` |
 | Desktop | Tauri 2, TypeScript (strict), React, Vite |
 | Desktop checks | `tsc`, `eslint`, `prettier`, `vitest`; `cargo fmt`, `cargo clippy` for the small Rust part |
@@ -52,6 +54,8 @@ Every library beyond these needs a dated Decision below.
 
 ## Decisions
 
+Decisions are listed by topic, not date. All of the first set were made with Sam on 2026-12-16.
+
 ### Decision: desktop app only, no phone (2026-12-16)
 
 Kit is for working at the desk, where both hands are busy and the camera can see the bench.
@@ -59,6 +63,21 @@ Kit is for working at the desk, where both hands are busy and the camera can see
 - Trade-off: no answers away from the desk.
 - Set aside: an installable web app for the phone. It would need remote access (Tailscale) and a second UI.
 - To undo: add a web client that calls the same `/ask` API; the server doesn't change.
+
+### Decision: Kit gets its own monitor, full screen (2026-12-16)
+
+Sam's hands are on the work, so Kit's view should always be there without switching windows, like a bench instrument.
+
+- Trade-off: needs a spare monitor; the layout is designed for a landscape screen, not a small window.
+- Set aside: an always-on-top side panel and a pop-up window. Both cover other work and hide the camera view.
+- To undo: the layout is fluid; run the app windowed.
+
+### Decision: headset for audio (2026-12-16)
+
+A headset mic hears Sam clearly over fans and fume extractors, which matters most for part numbers, and Kit's spoken replies go only to him.
+
+- Trade-off: Sam wears a headset at the desk.
+- Set aside: a desk mic (picks up tool noise) and the webcam mic (too far away when mounted overhead).
 
 ### Decision: Tauri for the desktop app (2026-12-16)
 
@@ -117,6 +136,34 @@ The server spends money on every question, so only Kit's own app may call it, ev
 
 - Trade-off: one more secret to set on both machines.
 - Set aside: no auth (any device on the network could run up the bill); full user accounts (only one user).
+
+### Decision: spoken replies in stage 2, not stage 4 (2026-12-16)
+
+With a headset on and eyes on the work, hearing the answer matters more than reading it. Sam asked for it early.
+
+- Trade-off: stage 2 grows; stage 4 shrinks.
+- To undo: move tickets M2-05 and M2-06 back to stage 4.
+
+### Decision: timers live in the desktop app (2026-12-16)
+
+A timer has to make a sound at the desk, and the app is what's at the desk. Claude returns a `set_timer` action; the app keeps the timer, and when it fires asks the server's `/speak` endpoint to say the reminder.
+
+- Trade-off: closing the app loses running timers (the app warns first).
+- Set aside: timers on the server. That needs a live connection pushing events to the app, which is more moving parts for the same result.
+
+### Decision: history and notes in SQLite on the server (2026-12-16)
+
+The project notebook and history must survive restarts and be searchable. SQLite is built into Python, needs no extra service, and the data stays on the homelab.
+
+- Trade-off: one file to back up on the homelab.
+- Set aside: notes in the Obsidian vault (possible later, as an export); a separate database server (more than one user needs).
+- To undo: the storage module is the only code that touches SQLite.
+
+### Decision: safety notes are a separate action (2026-12-16)
+
+Sam is new to electronics, so a risk must stand out from the answer, not hide in the middle of it. Claude returns safety notes through a `safety` action; the app shows them as a distinct callout and speaks them first.
+
+- Trade-off: the system prompt and test set must keep Claude flagging risks without crying wolf (F-8's limits).
 
 ### Decision: "Hey Kit" as the future wake phrase (2026-12-16)
 

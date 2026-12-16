@@ -21,7 +21,7 @@ When docs disagree, the newest dated Decision in the design doc wins, then the P
 ## Non-negotiable rules
 
 1. **Secrets live only in `.env`.** The Claude API key is on the server only. Never in Git, the desktop app, logs or docs.
-2. **No camera images, audio or transcripts** in Git, logs, test fixtures or anywhere on disk. Tests use synthetic images and generated audio.
+2. **Camera images and audio are never stored**, anywhere. History and notes (text only) live in the server's SQLite database and never in Git, logs or test fixtures. Tests use synthetic images, generated audio and made-up notes.
 3. **Stay in budget:** $20 / month of Claude API use; ask before any single run likely to cost over $5. Tests never call the real API.
 4. **Use the official `anthropic` Python SDK** and check current API details against Anthropic's docs, not memory.
 5. **Resize snapshots before sending to Claude, and scale boxes back.** Never let the API resize silently.

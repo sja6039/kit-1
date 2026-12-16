@@ -20,10 +20,12 @@ kit-1/
       api/                  # HTTP routes, request checks, reason codes
       assistant/            # Claude tool loop, system prompt, budget counter
       tools/                # one file per tool, plus registry.py
-      speech/               # Whisper transcription
+      speech/               # Whisper transcription and the local voice model
+      storage/              # SQLite: history and project notes (only module that touches the database)
       vision/               # image fitting and coordinate scaling (pure, no I/O)
     tests/                  # mirrors src/kit_server/, one test file per module
     Dockerfile
+    data/                   # SQLite database at runtime; git-ignored
   desktop/                  # (M0-02) Tauri app for Windows
     src/                    # React UI
       actions/              # one file per action handler, plus registry.ts
