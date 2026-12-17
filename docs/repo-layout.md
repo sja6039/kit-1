@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-16):** skeletons in place (M0-02); server `/ask` checks (M1-01).
+> **Status (2026-12-16):** skeletons in place (M0-02); server `/ask` checks (M1-01) and Claude loop (M1-03).
 
 ## Tree
 
@@ -19,14 +19,18 @@ kit-1/
       main.py               # wiring only: settings, tool registry, HTTP app
       settings.py           # reads .env into one typed Settings object
       answers.py            # what Kit says back: answers, actions, reason codes
-      placeholders.py       # stand-ins for speech and Claude until M1-02 and M1-03; then deleted
+      placeholders.py       # stand-in for speech until M1-02; then deleted
       api/
         app.py              # builds the HTTP app and wires routes
         ask.py              # POST /ask: request checks, then speech, then the assistant
         auth.py             # the shared client token
         errors.py           # one JSON shape for every error
         uploads.py          # audio and image checks (pure)
-      assistant/            # (M1-03) Claude tool loop, system prompt, budget counter
+      assistant/
+        claude.py           # the Claude tool loop: request, tools, refusals, errors
+        prompt.py           # the system prompt ("How Kit should talk")
+        pricing.py          # dollars from token usage, per model
+        budget.py           # this month's spend, kept in data/budget.json
       tools/                # (M2-03) one file per tool, plus registry.py
       speech/               # (M1-02) Whisper transcription and the local voice model
       storage/              # (M1-04) SQLite: history and project notes (only module that touches the database)
@@ -34,7 +38,7 @@ kit-1/
       tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
     Dockerfile              # (stage 1, when the server first runs on the GPU host)
-    data/                   # SQLite database at runtime; git-ignored
+    data/                   # runtime data: budget.json now, the SQLite database from M1-04; git-ignored
   desktop/                  # Tauri app for Windows
     package.json            # scripts: typecheck, lint, format, test, build
     src/                    # React UI
@@ -48,6 +52,7 @@ kit-1/
       capabilities/         # what the web app may ask Rust to do; core only for now
   docs/                     # one doc per job (see README Guides)
   scripts/                  # small scripts CI and setup run
+    ask_claude.py           # ask Claude a typed question through the server's code
   .github/
     pull_request_template.md
     workflows/checks.yml    # every check, on every PR

@@ -4,8 +4,10 @@ Values come from `.env` on the homelab (see `.env_example` at the repo root for 
 Everything else in the server receives a `Settings`; nothing else reads the environment.
 """
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 # 8700: an unprivileged port nothing else on the homelab uses; documented in docs/calling-kit.md.
 DEFAULT_PORT = 8700
@@ -23,6 +25,15 @@ MIN_CLIENT_TOKEN_LENGTH = 32
 HOW_TO_MAKE_ONE = 'Generate one with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"'
 
 
+DEFAULT_CLAUDE_MODEL = "claude-opus-5-5"
+DEFAULT_CLAUDE_EFFORT = "low"
+CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+DEFAULT_MONTHLY_BUDGET_USD = 20.0
+
+# Relative to where the server starts (server/ locally, /app in Docker). Git-ignored.
+DEFAULT_DATA_DIR = "data"
+
+
 class SettingsError(ValueError):
     """A setting is missing or invalid. The message names the setting and how to fix it."""
 
@@ -32,6 +43,11 @@ class Settings:
     host: str
     port: int
     client_token: str
+    anthropic_api_key: str
+    claude_model: str
+    claude_effort: str
+    monthly_budget_usd: float
+    data_dir: Path
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -40,11 +56,54 @@ class Settings:
             host=env.get("KIT_HOST", DEFAULT_HOST),
             port=_parse_port(env.get("KIT_PORT", str(DEFAULT_PORT))),
             client_token=_parse_client_token(env.get("KIT_CLIENT_TOKEN", "")),
+            anthropic_api_key=_parse_api_key(env.get("ANTHROPIC_API_KEY", "")),
+            claude_model=env.get("KIT_CLAUDE_MODEL", "").strip() or DEFAULT_CLAUDE_MODEL,
+            claude_effort=_parse_effort(env.get("KIT_CLAUDE_EFFORT", "")),
+            monthly_budget_usd=_parse_budget(env.get("KIT_MONTHLY_BUDGET_USD", "")),
+            data_dir=Path(env.get("KIT_DATA_DIR", "").strip() or DEFAULT_DATA_DIR),
         )
 
     def __repr__(self) -> str:
-        # Never print the token, e.g. if settings end up in a log or a traceback.
-        return f"Settings(host={self.host!r}, port={self.port}, client_token=<hidden>)"
+        # Never print the token or API key, e.g. if settings end up in a log or a traceback.
+        return (
+            f"Settings(host={self.host!r}, port={self.port}, client_token=<hidden>, "
+            f"anthropic_api_key=<hidden>, claude_model={self.claude_model!r}, "
+            f"claude_effort={self.claude_effort!r}, "
+            f"monthly_budget_usd={self.monthly_budget_usd}, data_dir={str(self.data_dir)!r})"
+        )
+
+
+def _parse_api_key(raw: str) -> str:
+    key = raw.strip()
+    if not key:
+        raise SettingsError(
+            "ANTHROPIC_API_KEY is not set. Create a key in the Claude Console "
+            "(platform.claude.com, API keys) and put it in the server's .env."
+        )
+    return key
+
+
+def _parse_effort(raw: str) -> str:
+    effort = raw.strip() or DEFAULT_CLAUDE_EFFORT
+    if effort not in CLAUDE_EFFORTS:
+        raise SettingsError(
+            f"KIT_CLAUDE_EFFORT must be one of {', '.join(CLAUDE_EFFORTS)}, got {effort!r}."
+        )
+    return effort
+
+
+def _parse_budget(raw: str) -> float:
+    if not raw.strip():
+        return DEFAULT_MONTHLY_BUDGET_USD
+    try:
+        budget = float(raw)
+    except ValueError:
+        raise SettingsError(
+            f"KIT_MONTHLY_BUDGET_USD must be a number of dollars, got {raw!r}."
+        ) from None
+    if not math.isfinite(budget) or budget <= 0:
+        raise SettingsError(f"KIT_MONTHLY_BUDGET_USD must be more than 0, got {raw!r}.")
+    return budget
 
 
 def _parse_client_token(raw: str) -> str:
