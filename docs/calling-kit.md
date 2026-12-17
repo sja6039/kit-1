@@ -10,6 +10,7 @@ How the desktop app (or a script) asks Kit a question, and what comes back, plus
 - Header `Authorization: Bearer <token>`, where the token is `KIT_CLIENT_TOKEN` from the server's `.env`
 - The token must be at least 32 characters; the server won't start without one. Make one with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`
 - The token is checked before the request body is read, so a request without it costs nothing
+- Web pages may call the server only from the desktop app's own origins (`http://tauri.localhost`, `tauri://localhost`) and the dev server (`http://localhost:1420`); scripts and curl aren't affected
 - Never put the token in a URL or a log line. A leaked token lets anyone on the network spend the API budget; change it on both machines if that happens.
 
 ## Request

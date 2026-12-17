@@ -257,6 +257,26 @@ SQLite normally leaves deleted text in the file until it's reused. Kit turns on 
 
 - Trade-off: deletes take a little longer; irrelevant at this size.
 
+### Decision: the app calls the server directly, allowed by CORS (2026-12-17)
+
+The app's page calls the Kit server with `fetch`, so the server allows exactly the app's origins (`http://tauri.localhost` on Windows, `tauri://localhost` elsewhere, and the Vite dev server) to read its replies. The app's security policy (CSP) lets it connect only to port 8700 on any host, since the server's address is entered at setup; this widens the M0-02 policy by just that, plus Tauri's own IPC.
+
+- Trade-off: a server on another port needs the CSP changed too.
+- Set aside: Tauri's HTTP plugin (requests from Rust, no CORS, but a second network path to maintain and scope).
+
+### Decision: the microphone opens only while the hotkey is held (2026-12-17)
+
+Pressing the hotkey opens the mic; releasing (plus a quarter second, so the last word isn't clipped) closes it. Windows' "microphone in use" indicator is therefore only on while Sam is asking. Audio is kept in memory, encoded as 16 kHz mono WAV, and sent; never saved.
+
+- Trade-off: opening the mic takes a moment, which may clip the first syllable. M1-06 measures it; if it does, keep the mic open and record only while held.
+
+### Decision: server address and token live in the app's local storage (2026-12-17)
+
+The setup screen saves them on this PC, after checking them against the server. The token only lets this app use Kit on the home network; the Claude API key never leaves the server. "Delete all history" sits on the same screen until the settings screen (M4-04).
+
+- Trade-off: anyone with access to the PC's user account can read the token; acceptable for a home bench.
+- Set aside: the OS credential store (another plugin and permission for little gain at home).
+
 ### Decision: safety notes are a separate action (2026-12-16)
 
 Sam is new to electronics, so a risk must stand out from the answer, not hide in the middle of it. Claude returns safety notes through a `safety` action; the app shows them as a distinct callout and speaks them first.

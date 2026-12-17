@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-17):** server has `/ask` with Claude (M1-01, M1-03) and history (M1-04); desktop is the skeleton (M0-02).
+> **Status (2026-12-17):** server has `/ask` with Claude and history; desktop records with the hotkey and shows answers and history (M1-05).
 
 ## Tree
 
@@ -46,12 +46,17 @@ kit-1/
   desktop/                  # Tauri app for Windows
     package.json            # scripts: typecheck, lint, format, test, build
     src/                    # React UI
-      App.tsx               # the screen's layout
+      App.tsx               # setup until the server is known, then the bench
       theme/                # the one home for colors and type (style C), plus a contrast check
+      bench/                # the main screen and the question state (a tested reducer)
+      audio/                # microphone recording and WAV encoding (16 kHz mono)
+      ptt/                  # the push-to-talk hotkey
+      api/                  # client for the Kit server
+      settings/             # server address and token; the setup screen
+      history/              # the history panel
       actions/              # (M2-04) one file per action handler, plus registry.ts
-      api/                  # (M1-05) client for the Kit server
       video/                # (M2-02) live camera feed, question frame, box overlay
-    src-tauri/              # Rust: window now, global hotkey from M1-05
+    src-tauri/              # Rust: the window and the global-shortcut plugin; nothing else
       tauri.conf.json       # window, security policy (CSP), bundle
       capabilities/         # what the web app may ask Rust to do; core only for now
   docs/                     # one doc per job (see README Guides)
