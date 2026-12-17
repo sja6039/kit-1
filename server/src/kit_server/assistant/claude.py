@@ -1,8 +1,8 @@
 """The Claude tool loop: send the question, run any tools Claude asks for, return the answer.
 
-Our own loop on the Messages API (see the Decision in docs/kit-1-design.md). No tools are
-registered yet (they arrive from M2-03), so today a question takes exactly one request; the
-loop already handles `tool_use` and `pause_turn` so adding tools changes nothing here.
+Our own loop on the Messages API (see the Decision in docs/kit-1-design.md). Kit's tools run
+here and turn into actions for the app; Anthropic's web search runs on Anthropic's side, and
+its citations become the answer's sources.
 """
 
 import logging
@@ -16,12 +16,14 @@ from anthropic.types.beta import (
     BetaToolResultBlockParam,
 )
 from fastapi.concurrency import run_in_threadpool
+from pydantic import ValidationError
 
-from kit_server.answers import Answered, NotAnswered, Reason
+from kit_server.answers import Action, Answered, NotAnswered, OpenTabAction, Reason, Source
 from kit_server.api.ask import Question
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.pricing import cost_usd
 from kit_server.assistant.prompt import SYSTEM_PROMPT
+from kit_server.tools.base import Toolbox, ToolResult
 from kit_server.vision.frames import FrameUnreadableError, fit_frame
 
 logger = logging.getLogger(__name__)
@@ -33,8 +35,11 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Answers are short, but thinking counts toward this limit too.
 MAX_TOKENS = 8_000
 
-# A guard against a runaway loop once tools exist; no real question needs this many turns.
+# A guard against a runaway loop; no real question needs this many turns.
 MAX_TURNS = 8
+
+# Tabs one answer may open; more would bury the camera view.
+MAX_TABS_PER_ANSWER = 2
 
 
 @dataclass(frozen=True)
@@ -45,11 +50,16 @@ class ClaudeConfig:
 
 class ClaudeAssistant:
     def __init__(
-        self, client: anthropic.AsyncAnthropic, config: ClaudeConfig, ledger: BudgetLedger
+        self,
+        client: anthropic.AsyncAnthropic,
+        config: ClaudeConfig,
+        ledger: BudgetLedger,
+        toolbox: Toolbox | None = None,
     ) -> None:
         self._client = client
         self._config = config
         self._ledger = ledger
+        self._toolbox = toolbox or Toolbox()
 
     async def ask(self, question: Question) -> Answered | NotAnswered:
         if await self._ledger.reached():
@@ -79,6 +89,7 @@ class ClaudeAssistant:
         content.append({"type": "text", "text": question.transcript})
         messages: list[BetaMessageParam] = [{"role": "user", "content": content}]
         total_cost = 0.0
+        actions: list[Action] = []
 
         for _turn in range(MAX_TURNS):
             try:
@@ -104,7 +115,7 @@ class ClaudeAssistant:
                 # Pass Claude's turn back unchanged, thinking blocks included.
                 messages.append({"role": "assistant", "content": response.content})
                 if response.stop_reason == "tool_use":
-                    messages.append({"role": "user", "content": _run_tools(response)})
+                    messages.append({"role": "user", "content": self._run_tools(response, actions)})
                 continue
 
             text = "".join(block.text for block in response.content if block.type == "text")
@@ -116,6 +127,8 @@ class ClaudeAssistant:
             return Answered(
                 transcript=question.transcript,
                 text=text.strip(),
+                actions=actions,
+                sources=_sources(response),
                 cost_usd=round(total_cost, 6),
             )
 
@@ -128,26 +141,58 @@ class ClaudeAssistant:
             max_tokens=MAX_TOKENS,
             system=SYSTEM_PROMPT,
             messages=messages,
+            tools=self._toolbox.definitions(),
             # Thinking is always on for Opus 5.5; effort is the only control.
             output_config={"effort": self._config.effort},  # pyright: ignore[reportArgumentType]  # validated in settings
             betas=[FALLBACK_BETA],
             fallbacks="default",
         )
 
+    def _run_tools(
+        self, response: BetaMessage, actions: list[Action]
+    ) -> list[BetaContentBlockParam]:
+        """Answer every call to Kit's tools, collecting their actions for the app.
 
-def _run_tools(response: BetaMessage) -> list[BetaContentBlockParam]:
-    """Answer every tool call. No tools exist yet, so each gets an error Claude can read."""
-    results: list[BetaContentBlockParam] = []
-    for block in response.content:
-        if block.type == "tool_use":
+        Web search calls (`server_tool_use`) are Anthropic's and get no result from us.
+        """
+        results: list[BetaContentBlockParam] = []
+        for block in response.content:
+            if block.type != "tool_use":
+                continue
+            outcome = self._toolbox.run(block.name, block.input)
+            tabs = sum(isinstance(action, OpenTabAction) for action in actions)
+            new_tabs = sum(isinstance(action, OpenTabAction) for action in outcome.actions)
+            if tabs + new_tabs > MAX_TABS_PER_ANSWER:
+                outcome = ToolResult(
+                    f"Not opened: {MAX_TABS_PER_ANSWER} tabs is the limit for one answer.",
+                    is_error=True,
+                )
+            actions.extend(outcome.actions)
             result: BetaToolResultBlockParam = {
                 "type": "tool_result",
                 "tool_use_id": block.id,
-                "content": f"Unknown tool {block.name!r}; no tools are available.",
-                "is_error": True,
+                "content": outcome.text,
             }
+            if outcome.is_error:
+                result["is_error"] = True
             results.append(result)
-    return results
+        return results
+
+
+def _sources(response: BetaMessage) -> list[Source]:
+    """The https pages the final answer cites, in order, each once."""
+    sources: dict[str, Source] = {}
+    for block in response.content:
+        if block.type != "text" or not block.citations:
+            continue
+        for citation in block.citations:
+            if citation.type != "web_search_result_location" or citation.url in sources:
+                continue
+            try:
+                sources[citation.url] = Source(url=citation.url, title=citation.title or "")
+            except ValidationError:
+                continue  # not https: never shown
+    return list(sources.values())
 
 
 def _unavailable() -> NotAnswered:

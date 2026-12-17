@@ -12,6 +12,7 @@ from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.claude import ClaudeAssistant, ClaudeConfig
 from kit_server.placeholders import PlaceholderTranscriber
 from kit_server.settings import Settings
+from kit_server.tools.kit import make_kit_toolbox
 
 # A spoken question shouldn't wait longer than this for Claude; one retry on a blip.
 CLAUDE_TIMEOUT = anthropic.Timeout(30.0, connect=5.0)
@@ -29,6 +30,7 @@ def run() -> None:
         ),
         ClaudeConfig(model=settings.claude_model, effort=settings.claude_effort),
         BudgetLedger(settings.data_dir / "budget.json", settings.monthly_budget_usd),
+        make_kit_toolbox(),
     )
     app = create_app(
         version=version("kit-server"),
