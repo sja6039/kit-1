@@ -65,8 +65,8 @@ _PNG_START = b"\x89PNG\r\n\x1a\n"
 def image_kind(data: bytes) -> ImageKind | None:
     """JPEG or PNG by file signature, or None if it's neither.
 
-    This only checks the signature. Full decoding (and catching a corrupt body) comes with the
-    vision module in M2-01, which opens every frame before it goes to Claude.
+    This only checks the signature, cheaply, before any work. Full decoding (and catching a
+    corrupt body) happens in vision/frames.py, just before the frame goes to Claude.
     """
     if data.startswith(_JPEG_START):
         return ImageKind.JPEG
