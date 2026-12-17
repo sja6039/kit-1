@@ -16,6 +16,12 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
+    // Runs on the browser's audio thread, which has its own globals.
+    files: ["src/audio/recorder-worklet.js"],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.audioWorklet },
+  },
+  {
     // Config files run in Node and aren't part of the typed app.
     files: ["*.js"],
     extends: [js.configs.recommended],
