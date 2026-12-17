@@ -229,6 +229,25 @@ With a headset on and eyes on the work, hearing the answer matters more than rea
 - Trade-off: stage 2 grows; stage 4 shrinks.
 - To undo: move tickets M2-05 and M2-06 back to stage 4.
 
+### Decision: datasheets through a free lookup first, web search second (2026-12-17)
+
+`find_datasheet` opens Digi-Key's search for the part number Claude reads off the chip; its product pages link the manufacturer's datasheet. It's free and instant. Claude uses Anthropic's web search only for what it doesn't reliably know or what changes (a specific module, a library version), at most two searches per question, and `open_tab` for a page it found or is certain of.
+
+- Trade-off: the datasheet tab is a listing, one click from the PDF, not the PDF itself.
+- Trade-off: a search costs $0.01 plus its results as input tokens, roughly $0.02 to $0.05 a question that searches. Two searches keep a bad question under about $0.10.
+- Set aside: searching for every datasheet (slower and paid for a lookup that rarely needs it); a parts API such as Octopart or Digi-Key's (another account and key for the same link).
+
+### Decision: web search calls run directly, without dynamic filtering (2026-12-17)
+
+Anthropic's `web_search_20260318` normally filters results in a code sandbox before Claude reads them. Kit sets `allowed_callers: ["direct"]` instead: a spoken answer can't wait for a sandbox to start, and Kit's searches are one or two lookups, where filtering saves little. Citations become the answer's `sources`, which the app shows (Anthropic's terms ask for them).
+
+- Trade-off: search results reach Claude unfiltered, so a search costs more input tokens.
+- Revisit if searches turn out to be long or many.
+
+### Decision: Kit's tools are strict and checked again on the server (2026-12-17)
+
+Tools are declared with `strict: true`, so Claude's input always matches the schema, and each tool still checks the values: `open_tab` refuses anything but a plain `https://` URL (no other scheme, no username or password, no spaces), and an answer opens at most two tabs. A refused call goes back to Claude as an error it can explain, never to the app.
+
 ### Decision: timers live in the desktop app (2026-12-16)
 
 A timer has to make a sound at the desk, and the app is what's at the desk. Claude returns a `set_timer` action; the app keeps the timer, and when it fires asks the server's `/speak` endpoint to say the reminder.

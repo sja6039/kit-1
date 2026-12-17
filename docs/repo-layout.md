@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-17):** server has `/ask` with Claude (M1-01, M1-03), history (M1-04, in review) and camera-frame fitting (M2-01); desktop is the skeleton (M0-02).
+> **Status (2026-12-17):** server has `/ask` with Claude (M1-01, M1-03), history (M1-04), camera-frame fitting (M2-01) and the first tools (M2-03); some in review. Desktop: see the README.
 
 ## Tree
 
@@ -31,7 +31,7 @@ kit-1/
         prompt.py           # the system prompt ("How Kit should talk")
         pricing.py          # dollars from token usage, per model
         budget.py           # this month's spend, kept in data/budget.json
-      tools/                # (M2-03) one file per tool, plus registry.py
+      tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks)
       speech/               # (M1-02) Whisper transcription and the local voice model
       storage/              # (M1-04) SQLite: history and project notes (only module that touches the database)
       vision/               # pure, no I/O
@@ -77,7 +77,7 @@ kit-1/
 
 1. Add `server/src/kit_server/tools/<name>.py` with a `make_<name>(…deps)` function that returns the tool.
 2. Add `server/tests/tools/test_<name>.py`, with fakes for anything the tool calls.
-3. Register it in `server/src/kit_server/main.py`.
+3. Add it to `make_kit_toolbox()` in `server/src/kit_server/tools/kit.py`.
 4. If it produces an action for the app, add the action to the table in [calling-kit.md](calling-kit.md#actions) and follow the next recipe.
 5. If it can't do what was asked in an expected way, return a reason code and add it to the [reason code table](calling-kit.md#reason-codes).
 

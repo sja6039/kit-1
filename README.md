@@ -91,7 +91,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 |---|---|---|
 | Push-to-talk questions | Planned | Planned |
 | Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | Planned |
-| Doc and link tabs | Planned | Planned |
+| Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Planned (M2-04) |
 | Live video | n/a (stays on the desktop) | Planned |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
 | Spoken replies | Planned | Planned |
