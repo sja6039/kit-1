@@ -6,7 +6,10 @@ its citations become the answer's sources.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 import anthropic
 from anthropic.types.beta import (
@@ -21,17 +24,20 @@ from pydantic import ValidationError
 from kit_server.answers import (
     Action,
     Answered,
+    CancelTimerAction,
     NotAnswered,
     OpenTabAction,
     Reason,
     SafetyAction,
+    SetTimerAction,
     Source,
 )
 from kit_server.api.ask import Question
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.pricing import cost_usd
 from kit_server.assistant.prompt import SYSTEM_PROMPT
-from kit_server.tools.base import Toolbox, ToolResult
+from kit_server.tools.base import Situation, Toolbox, ToolResult
+from kit_server.tools.timers import describe
 from kit_server.vision.frames import FrameUnreadableError, fit_frame
 
 logger = logging.getLogger(__name__)
@@ -51,13 +57,23 @@ MAX_TURNS = 8
 ACTION_LIMITS: dict[type, tuple[int, str]] = {
     OpenTabAction: (2, "tabs"),
     SafetyAction: (1, "safety notes"),
+    SetTimerAction: (3, "new timers"),
+    CancelTimerAction: (10, "cancelled timers"),
 }
+
+
+UTC_ZONE = ZoneInfo("UTC")
 
 
 @dataclass(frozen=True)
 class ClaudeConfig:
     model: str
     effort: str
+    timezone: ZoneInfo = UTC_ZONE
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 class ClaudeAssistant:
@@ -67,11 +83,13 @@ class ClaudeAssistant:
         config: ClaudeConfig,
         ledger: BudgetLedger,
         toolbox: Toolbox | None = None,
+        clock: Callable[[], datetime] = _utc_now,
     ) -> None:
         self._client = client
         self._config = config
         self._ledger = ledger
         self._toolbox = toolbox or Toolbox()
+        self._clock = clock
 
     async def ask(self, question: Question) -> Answered | NotAnswered:
         if await self._ledger.reached():
@@ -83,7 +101,11 @@ class ClaudeAssistant:
                 ),
             )
 
-        content: list[BetaContentBlockParam] = []
+        situation = Situation(
+            now=self._clock(), timezone=self._config.timezone, timers=tuple(question.timers)
+        )
+        # Per-question facts go in the message, not the system prompt, which stays stable.
+        content: list[BetaContentBlockParam] = [{"type": "text", "text": _context(situation)}]
         if question.image is not None:
             # Resized to exactly what Claude accepts, so its boxes are in known pixels
             # (CLAUDE.md rule 5). Decoding is CPU work; keep it off the event loop.
@@ -127,7 +149,9 @@ class ClaudeAssistant:
                 # Pass Claude's turn back unchanged, thinking blocks included.
                 messages.append({"role": "assistant", "content": response.content})
                 if response.stop_reason == "tool_use":
-                    messages.append({"role": "user", "content": self._run_tools(response, actions)})
+                    messages.append(
+                        {"role": "user", "content": self._run_tools(response, actions, situation)}
+                    )
                 continue
 
             text = "".join(block.text for block in response.content if block.type == "text")
@@ -161,7 +185,7 @@ class ClaudeAssistant:
         )
 
     def _run_tools(
-        self, response: BetaMessage, actions: list[Action]
+        self, response: BetaMessage, actions: list[Action], situation: Situation
     ) -> list[BetaContentBlockParam]:
         """Answer every call to Kit's tools, collecting their actions for the app.
 
@@ -171,7 +195,7 @@ class ClaudeAssistant:
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            outcome = _within_limits(self._toolbox.run(block.name, block.input), actions)
+            outcome = _within_limits(self._toolbox.run(block.name, block.input, situation), actions)
             actions.extend(outcome.actions)
             result: BetaToolResultBlockParam = {
                 "type": "tool_result",
@@ -182,6 +206,21 @@ class ClaudeAssistant:
                 result["is_error"] = True
             results.append(result)
         return results
+
+
+def _context(situation: Situation) -> str:
+    """The time and the app's running timers, for 'in 10 minutes' and 'what timers are on'."""
+    local = situation.local_now
+    lines = [f"[Kit] Now: {local:%A %Y-%m-%d %H:%M} ({situation.timezone.key})."]
+    if situation.timers:
+        lines.append("Running timers:")
+        lines += [
+            f"- {timer.id}: '{timer.label}' at {describe(timer.fire_at, situation)}"
+            for timer in sorted(situation.timers, key=lambda t: t.fire_at)
+        ]
+    else:
+        lines.append("Running timers: none.")
+    return "\n".join(lines)
 
 
 def _within_limits(outcome: ToolResult, actions: list[Action]) -> ToolResult:

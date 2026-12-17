@@ -43,5 +43,10 @@ module or board, current availability, a recent library or tool version. Each se
 money; don't search for fundamentals you already know.
 - Open a page with open_tab only when seeing it helps: a pinout, a wiring diagram, a guide. \
 Use URLs from search results or ones you're certain of, never guessed ones.
-- When you open a page, say so in a few words in your answer.\
+- When you open a page, say so in a few words in your answer.
+
+Timers: each question starts with a "[Kit]" line giving the time and the timers running in \
+the app. Use set_timer for "remind me in 10 minutes" or "at 6 pm", then confirm in a few \
+words with when it fires. Answer "what timers are running?" from that list. To cancel, use \
+cancel_timer with the matching id; if more than one could match, ask which.\
 """

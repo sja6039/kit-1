@@ -1,14 +1,14 @@
 import base64
 import io
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx2
 import pytest
 from PIL import Image
 
-from kit_server.answers import Answered, NotAnswered, Reason
+from kit_server.answers import Answered, NotAnswered, Reason, RunningTimer, SetTimerAction
 from kit_server.api.ask import Question
 from kit_server.api.uploads import ImageKind
 from kit_server.assistant.budget import BudgetLedger
@@ -22,8 +22,15 @@ from kit_server.assistant.prompt import SYSTEM_PROMPT
 from kit_server.tools.base import Toolbox
 from kit_server.tools.find_datasheet import make_find_datasheet
 from kit_server.tools.flag_safety import make_flag_safety
+from kit_server.tools.kit import make_kit_toolbox
 from kit_server.tools.open_tab import make_open_tab
 from tests.assistant.fake_claude import FakeClaude, message
+from tests.tools.situation import SITUATION
+
+CONTEXT = {
+    "type": "text",
+    "text": "[Kit] Now: Thursday 2026-12-17 14:00 (America/New_York).\nRunning timers: none.",
+}
 
 QUESTION = Question(
     transcript="Kit, what's Ohm's law?", session_id="s-1", image=None, image_kind=None, timers=[]
@@ -45,9 +52,10 @@ def make(
     ledger = BudgetLedger(tmp_path / "budget.json", cap, clock=december)
     assistant = ClaudeAssistant(
         fake.client(transport),
-        ClaudeConfig(model="claude-opus-5-5", effort="low"),
+        ClaudeConfig(model="claude-opus-5-5", effort="low", timezone=SITUATION.timezone),
         ledger,
         toolbox,
+        clock=lambda: SITUATION.now,
     )
     return assistant, ledger
 
@@ -76,7 +84,7 @@ async def test_sends_model_effort_prompt_and_fallbacks(tmp_path: Path) -> None:
     assert body["output_config"] == {"effort": "low"}
     assert body["system"] == SYSTEM_PROMPT
     assert body["messages"] == [
-        {"role": "user", "content": [{"type": "text", "text": "Kit, what's Ohm's law?"}]}
+        {"role": "user", "content": [CONTEXT, {"type": "text", "text": "Kit, what's Ohm's law?"}]}
     ]
     assert body["fallbacks"] == "default"
     assert "thinking" not in body  # always on for Opus 5.5; sending "disabled" is a 400
@@ -217,7 +225,8 @@ async def test_a_camera_frame_is_resized_and_sent_before_the_question(tmp_path: 
 
     await assistant.ask(replace(QUESTION, image=frame((3840, 2160)), image_kind=ImageKind.JPEG))
 
-    image_block, text_block = fake.bodies[0]["messages"][0]["content"]
+    context, image_block, text_block = fake.bodies[0]["messages"][0]["content"]
+    assert context == CONTEXT
     assert image_block["type"] == "image"
     assert image_block["transformations"] == {"oversized_image": "error"}
     with Image.open(io.BytesIO(base64.b64decode(image_block["source"]["data"]))) as sent:
@@ -412,3 +421,36 @@ async def test_a_safety_note_comes_back_and_only_one_per_answer(tmp_path: Path) 
 def test_the_prompt_names_the_safety_tool_and_warns_against_false_alarms() -> None:
     assert "flag_safety" in SYSTEM_PROMPT
     assert "false alarm" in SYSTEM_PROMPT.lower()
+
+
+async def test_running_timers_are_listed_and_can_be_cancelled(tmp_path: Path) -> None:
+    glue = RunningTimer(
+        id="t-1", label="Check the glue", fire_at=SITUATION.now + timedelta(minutes=10)
+    )
+    fake = FakeClaude(
+        message(None, stop_reason="tool_use", content=[tool_call("cancel_timer", {"id": "t-1"})]),
+        message("Cancelled the glue timer."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox())
+
+    result = await assistant.ask(replace(QUESTION, timers=[glue]))
+
+    first = fake.bodies[0]["messages"][0]["content"][0]["text"]
+    assert "- t-1: 'Check the glue' at 14:10, in 10 minutes" in first
+    assert isinstance(result, Answered)
+    assert [a.model_dump() for a in result.actions] == [{"type": "cancel_timer", "id": "t-1"}]
+
+
+async def test_set_timer_becomes_a_utc_action(tmp_path: Path) -> None:
+    call = tool_call(
+        "set_timer", {"label": "Check the glue", "delay_seconds": 600, "at_local_time": None}
+    )
+    fake = FakeClaude(message(None, stop_reason="tool_use", content=[call]), message("Set."))
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox())
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    (action,) = result.actions
+    assert isinstance(action, SetTimerAction)
+    assert action.fire_at == datetime(2026, 12, 17, 19, 10, tzinfo=UTC)
