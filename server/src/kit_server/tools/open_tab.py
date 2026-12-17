@@ -5,13 +5,13 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from kit_server.answers import OpenTabAction
-from kit_server.tools.base import Tool, ToolResult, require_text, safe_https_url
+from kit_server.tools.base import Situation, Tool, ToolResult, require_text, safe_https_url
 
 MAX_TITLE_LENGTH = 80
 
 
 def make_open_tab() -> Tool:
-    def run(tool_input: Mapping[str, Any]) -> ToolResult:
+    def run(tool_input: Mapping[str, Any], _situation: Situation) -> ToolResult:
         url = safe_https_url(require_text(tool_input, "url", max_length=4_000))
         title = str(tool_input.get("title") or "").strip()[:MAX_TITLE_LENGTH]
         title = title or (urlsplit(url).hostname or url)

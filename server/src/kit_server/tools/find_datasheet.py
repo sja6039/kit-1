@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import quote
 
 from kit_server.answers import OpenTabAction
-from kit_server.tools.base import Tool, ToolInputError, ToolResult, require_text
+from kit_server.tools.base import Situation, Tool, ToolInputError, ToolResult, require_text
 
 SEARCH_URL = "https://www.digikey.com/en/products/result?keywords={}"
 
@@ -21,7 +21,7 @@ PART_NUMBER = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+/#_-]{1,39}")
 
 
 def make_find_datasheet() -> Tool:
-    def run(tool_input: Mapping[str, Any]) -> ToolResult:
+    def run(tool_input: Mapping[str, Any], _situation: Situation) -> ToolResult:
         part = require_text(tool_input, "part_number", max_length=40)
         if not PART_NUMBER.fullmatch(part):
             raise ToolInputError(

@@ -8,13 +8,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from kit_server.answers import SafetyAction
-from kit_server.tools.base import Tool, ToolResult, require_text
+from kit_server.tools.base import Situation, Tool, ToolResult, require_text
 
 MAX_MESSAGE_LENGTH = 200
 
 
 def make_flag_safety() -> Tool:
-    def run(tool_input: Mapping[str, Any]) -> ToolResult:
+    def run(tool_input: Mapping[str, Any], _situation: Situation) -> ToolResult:
         note = require_text(tool_input, "message", max_length=MAX_MESSAGE_LENGTH)
         return ToolResult(
             "Shown and spoken before your answer; don't repeat it in the answer.",

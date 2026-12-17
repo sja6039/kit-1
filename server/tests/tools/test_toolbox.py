@@ -4,10 +4,11 @@ from typing import Any
 
 import pytest
 
-from kit_server.tools.base import Tool, Toolbox, ToolResult
+from kit_server.tools.base import Situation, Tool, Toolbox, ToolResult
+from tests.tools.situation import SITUATION
 
 
-def broken(_input: Mapping[str, Any]) -> ToolResult:
+def broken(_input: Mapping[str, Any], _situation: Situation) -> ToolResult:
     raise RuntimeError("Sam's secret question")
 
 
@@ -15,7 +16,7 @@ BROKEN = Tool(name="broken", description="", input_schema={"type": "object"}, ru
 
 
 def test_an_unknown_tool_is_an_error_for_claude() -> None:
-    result = Toolbox().run("nope", {})
+    result = Toolbox().run("nope", {}, SITUATION)
 
     assert result.is_error
     assert "nope" in result.text
@@ -23,7 +24,7 @@ def test_an_unknown_tool_is_an_error_for_claude() -> None:
 
 def test_a_crashing_tool_is_an_error_and_logs_no_input(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.ERROR):
-        result = Toolbox(tools=[BROKEN]).run("broken", {"q": "Sam's secret question"})
+        result = Toolbox(tools=[BROKEN]).run("broken", {"q": "Sam's secret question"}, SITUATION)
 
     assert result.is_error
     assert "tool broken failed" in caplog.text

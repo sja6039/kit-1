@@ -3,12 +3,14 @@
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from anthropic.types.beta import BetaToolParam, BetaToolUnionParam, BetaWebSearchTool20260318Param
 
-from kit_server.answers import Action
+from kit_server.answers import Action, RunningTimer
 
 logger = logging.getLogger(__name__)
 
@@ -29,11 +31,24 @@ class ToolResult:
 
 
 @dataclass(frozen=True)
+class Situation:
+    """What a tool may need to know about the moment of the question."""
+
+    now: datetime  # aware, UTC
+    timezone: ZoneInfo  # Sam's, for "at 6 pm"
+    timers: tuple[RunningTimer, ...] = ()  # running in the app when Sam asked
+
+    @property
+    def local_now(self) -> datetime:
+        return self.now.astimezone(self.timezone)
+
+
+@dataclass(frozen=True)
 class Tool:
     name: str
     description: str
     input_schema: dict[str, Any]
-    run: Callable[[Mapping[str, Any]], ToolResult]
+    run: Callable[[Mapping[str, Any], Situation], ToolResult]
 
     def definition(self) -> BetaToolParam:
         # strict: the API guarantees the input matches the schema; run() still checks values.
@@ -70,12 +85,12 @@ class Toolbox:
             definitions.append(search)
         return definitions
 
-    def run(self, name: str, tool_input: Mapping[str, Any]) -> ToolResult:
+    def run(self, name: str, tool_input: Mapping[str, Any], situation: Situation) -> ToolResult:
         tool = self._by_name.get(name)
         if tool is None:
             return ToolResult(f"Unknown tool {name!r}.", is_error=True)
         try:
-            return tool.run(tool_input)
+            return tool.run(tool_input, situation)
         except ToolInputError as error:
             return ToolResult(str(error), is_error=True)
         except Exception:
