@@ -96,7 +96,7 @@ A WebSocket the app opens only while boxes are on screen, so the boxes follow pa
 |---|---|---|
 | `no_speech` | The recording had no speech in it | Show `message`; ask again holding the hotkey while speaking |
 | `audio_unreadable` | The audio file couldn't be decoded | App bug: check the recording format matches the request table |
-| `image_unreadable` | The image couldn't be decoded | App bug: check the snapshot encoding; the question can be retried without `image` |
+| `image_unreadable` | The image isn't JPEG or PNG, or its contents couldn't be decoded | App bug: check the snapshot encoding; the question can be retried without `image` |
 | `budget_reached` | This month's Claude spend hit `KIT_MONTHLY_BUDGET_USD` | Show `message`; Sam raises the cap or waits for next month |
 | `claude_refused` | Claude declined the question | Show `message`; rephrasing usually helps |
 | `claude_unavailable` | Claude didn't respond in time or returned an error | Retry once after a few seconds; if it keeps happening, check the server log |

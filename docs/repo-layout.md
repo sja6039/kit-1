@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-16):** skeletons in place (M0-02); server `/ask` checks (M1-01) and Claude loop (M1-03).
+> **Status (2026-12-17):** server has `/ask` with Claude (M1-01, M1-03), history (M1-04, in review) and camera-frame fitting (M2-01); desktop is the skeleton (M0-02).
 
 ## Tree
 
@@ -34,7 +34,9 @@ kit-1/
       tools/                # (M2-03) one file per tool, plus registry.py
       speech/               # (M1-02) Whisper transcription and the local voice model
       storage/              # (M1-04) SQLite: history and project notes (only module that touches the database)
-      vision/               # (M2-01) image fitting and coordinate scaling (pure, no I/O)
+      vision/               # pure, no I/O
+        sizing.py           # the size Claude processes an image at; scaling boxes back
+        frames.py           # decode a frame, fit it, build the image block
       tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
     Dockerfile              # (stage 1, when the server first runs on the GPU host)

@@ -122,7 +122,7 @@ Tauri's starter app includes the "opener" plugin, which lets the web app open fi
 
 Opus 5.5 is the current default Claude model, with strong vision, at $4 / $20 per million input/output tokens. Low effort keeps answers quick for a conversation.
 
-- Trade-off: about $0.04–0.05 per question with a full-size snapshot, about $0.01 without.
+- Trade-off: about $0.02 to $0.03 per question with a camera frame (a frame is at most 4,784 input tokens, about $0.02; a 1080p frame is 2,691, about $0.01), about $0.01 without.
 - Set aside: Claude Haiku 5.5 (much cheaper; weaker vision; worth measuring against Opus on the box test set later).
 - To undo: `KIT_CLAUDE_MODEL` and `KIT_CLAUDE_EFFORT` in `.env`.
 
@@ -168,6 +168,13 @@ Claude processes images up to 2576 px on the long edge and 4784 visual tokens; a
 
 - Trade-off: the server owns some image math, which needs tests.
 - To undo: none needed; this is required for correct boxes.
+
+### Decision: how frames are fitted for Claude (2026-12-17)
+
+`vision/sizing.py` is a port of the sizing function in Anthropic's "Image coordinates and resizing" guide (checked 2026-12-17), tested against the guide's own worked examples. Frames that already fit are sent at their own size: a 1080p frame (2,691 tokens) and even a 1440p frame (exactly 4,784) go whole; a 4K frame becomes 2576x1449. Frames are re-encoded as JPEG at quality 90, upright (a camera's rotation tag is applied), in memory only. Each image block carries `oversized_image: "error"`, so if our sizing and the API's ever disagree, the request fails instead of every box drifting.
+
+- Trade-off: a 4K camera gains nothing over 1440p, since both end up at the token limit; pick the camera's resolution accordingly.
+- Set aside: letting the API resize (silent coordinate shifts); PNG (several times larger, no visible gain).
 
 ### Decision: a shared token between app and server (2026-12-16)
 

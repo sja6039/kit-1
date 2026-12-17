@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-16):** building stage 1. The server checks questions on `/ask` (M1-01) and answers them with Claude within the monthly budget (M1-03); it can't hear yet (M1-02). See [Status and known gaps](#status-and-known-gaps).
+> **Status (2026-12-17):** building stages 1 and 2. The server answers questions with Claude within the monthly budget, sees camera frames sent with them, and keeps a searchable history (in review); it can't hear yet (M1-02).
 
 ## Guides
 
@@ -90,7 +90,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Area | Homelab server | Desktop app |
 |---|---|---|
 | Push-to-talk questions | Planned | Planned |
-| Kit sees the desk (one frame per question) | Planned | Planned |
+| Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | Planned |
 | Doc and link tabs | Planned | Planned |
 | Live video | n/a (stays on the desktop) | Planned |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
