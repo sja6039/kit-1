@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-16):** skeletons in place (M0-02); server `/ask` checks (M1-01) and Claude loop (M1-03).
+> **Status (2026-12-17):** server has `/ask` with Claude (M1-01, M1-03) and history (M1-04); desktop is the skeleton (M0-02).
 
 ## Tree
 
@@ -24,6 +24,7 @@ kit-1/
         app.py              # builds the HTTP app and wires routes
         ask.py              # POST /ask: request checks, then speech, then the assistant
         auth.py             # the shared client token
+        history.py          # GET and DELETE /history
         errors.py           # one JSON shape for every error
         uploads.py          # audio and image checks (pure)
       assistant/
@@ -31,14 +32,17 @@ kit-1/
         prompt.py           # the system prompt ("How Kit should talk")
         pricing.py          # dollars from token usage, per model
         budget.py           # this month's spend, kept in data/budget.json
+        recording.py        # saves every answered question to history
       tools/                # (M2-03) one file per tool, plus registry.py
       speech/               # (M1-02) Whisper transcription and the local voice model
-      storage/              # (M1-04) SQLite: history and project notes (only module that touches the database)
+      storage/              # SQLite: the only module that touches the database
+        database.py         # opens data/kit.db and runs schema migrations in order
+        history.py          # save, list and search, delete all
       vision/               # (M2-01) image fitting and coordinate scaling (pure, no I/O)
       tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
     Dockerfile              # (stage 1, when the server first runs on the GPU host)
-    data/                   # runtime data: budget.json now, the SQLite database from M1-04; git-ignored
+    data/                   # runtime data: kit.db (SQLite) and budget.json; git-ignored
   desktop/                  # Tauri app for Windows
     package.json            # scripts: typecheck, lint, format, test, build
     src/                    # React UI

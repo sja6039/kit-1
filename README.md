@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-16):** building stage 1. The server checks questions on `/ask` (M1-01) and answers them with Claude within the monthly budget (M1-03); it can't hear yet (M1-02). See [Status and known gaps](#status-and-known-gaps).
+> **Status (2026-12-17):** building stage 1. The server checks questions on `/ask`, answers them with Claude within the monthly budget, and keeps a searchable history; it can't hear yet (M1-02).
 
 ## Guides
 
@@ -98,7 +98,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Safety callouts | Planned | Planned |
 | Timers and reminders | Planned | Planned |
 | Project notebook | Planned | Planned |
-| History | Planned | Planned |
+| History | Saved and searchable (`GET /history`) | Planned |
 
 Known gaps (2026-12-16): the homelab has no GPU container or Docker yet (M0-01). The app uses Tauri's default icon until Kit has its own.
 

@@ -237,6 +237,26 @@ The project notebook and history must survive restarts and be searchable. SQLite
 - Set aside: notes in the Obsidian vault (possible later, as an export); a separate database server (more than one user needs).
 - To undo: the storage module is the only code that touches SQLite.
 
+### Decision: history search is plain substring matching (2026-12-17)
+
+`q` matches anywhere in the question or answer, ignoring case, so "resist" finds "resistor". One person's history stays small (thousands of rows), so a full scan is instant.
+
+- Trade-off: no ranking and no word stemming; results are simply newest first.
+- Set aside: SQLite full-text search (FTS5): ranked, but matches whole words only unless configured, and adds a second table to keep in step.
+- To undo: add an FTS5 table in a new migration; the API doesn't change.
+
+### Decision: a failed history save doesn't lose the answer (2026-12-17)
+
+If saving to history fails (say, a full disk), Sam still gets the answer he already paid for; the log records the failure without the question or answer. Unanswered questions aren't saved at all.
+
+- Trade-off: history can miss an entry when the disk is in trouble.
+
+### Decision: "delete all history" removes the text from disk (2026-12-17)
+
+SQLite normally leaves deleted text in the file until it's reused. Kit turns on `secure_delete`, compacts the file and empties the write-ahead log after "delete all", and a test checks the text is gone from every file.
+
+- Trade-off: deletes take a little longer; irrelevant at this size.
+
 ### Decision: safety notes are a separate action (2026-12-16)
 
 Sam is new to electronics, so a risk must stand out from the answer, not hide in the middle of it. Claude returns safety notes through a `safety` action; the app shows them as a distinct callout and speaks them first.

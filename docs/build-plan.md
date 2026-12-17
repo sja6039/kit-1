@@ -2,7 +2,7 @@
 
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
-> **Status (2026-12-16):** M0-02 done. M1-01 and M1-03 in review (M1-03 builds on M1-01). M0-01 needs Sam at the Proxmox host.
+> **Status (2026-12-17):** M0-02, M1-01 and M1-03 done. M1-04 in review. M0-01 (Sam, at the Proxmox host) blocks M1-02.
 
 ## Stage 0: Setup
 
