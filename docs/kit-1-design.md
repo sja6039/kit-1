@@ -247,6 +247,13 @@ Sam is new to electronics, so a risk must stand out from the answer, not hide in
 
 Single-syllable wake words trigger falsely and get missed. The hotkey stays the main way to talk to Kit.
 
+### Decision: Kit's container gets 8 GB of RAM, not 16 (2026-12-16)
+
+The Proxmox host has about 15.5 GB free, so 16 GB wasn't possible. Whisper large-v3 runs in the Titan Xp's own 12 GB, so system RAM mostly holds the model while it loads (about 3 GB), Python, Docker and the voice model: about 5 to 6 GB at peak. 2 GB of swap absorbs a rare spike instead of the container being killed. An LXC memory setting is a ceiling, not a reservation, so the host keeps whatever Kit doesn't use.
+
+- Trade-off: less room for running a local detector (M4-05) alongside Whisper; measure then.
+- To undo: raise the container's memory in Proxmox; nothing in the code depends on it.
+
 ### Decision: feature branches into main; Sam merges (2026-12-16)
 
 There's no separate production environment yet, so one reviewed PR per ticket into `main` is enough.
