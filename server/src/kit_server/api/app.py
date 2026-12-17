@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI
 from kit_server.api.ask import Assistant, Transcriber, ask_router
 from kit_server.api.auth import require_token
 from kit_server.api.errors import install_error_handlers
+from kit_server.api.history import HistoryReader, history_router
 
 
 class Health(TypedDict):
@@ -15,7 +16,12 @@ class Health(TypedDict):
 
 
 def create_app(
-    *, version: str, client_token: str, transcriber: Transcriber, assistant: Assistant
+    *,
+    version: str,
+    client_token: str,
+    transcriber: Transcriber,
+    assistant: Assistant,
+    history: HistoryReader,
 ) -> FastAPI:
     """Create the Kit HTTP app. `version` is reported by /health so deploys can be checked."""
     app = FastAPI(title="KIT-1 server", version=version)
@@ -29,7 +35,7 @@ def create_app(
 
     # The token check runs before the body is read (see api/ask.py), so a caller without the
     # token can't make Kit read, parse or decode anything.
-    app.include_router(
-        ask_router(transcriber, assistant), dependencies=[Depends(require_token(client_token))]
-    )
+    authorized = [Depends(require_token(client_token))]
+    app.include_router(ask_router(transcriber, assistant), dependencies=authorized)
+    app.include_router(history_router(history), dependencies=authorized)
     return app

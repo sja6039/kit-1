@@ -16,7 +16,14 @@ from kit_server.answers import (
 from kit_server.api.app import create_app
 from kit_server.api.ask import MAX_BODY_BYTES
 from kit_server.api.uploads import MAX_IMAGE_BYTES
-from tests.fakes import TEST_TOKEN, TINY_JPEG, FakeAssistant, FakeTranscriber, make_wav
+from tests.fakes import (
+    TEST_TOKEN,
+    TINY_JPEG,
+    FakeAssistant,
+    FakeHistory,
+    FakeTranscriber,
+    make_wav,
+)
 
 AUTH = {"Authorization": f"Bearer {TEST_TOKEN}"}
 
@@ -29,6 +36,7 @@ def make_client(
         client_token=TEST_TOKEN,
         transcriber=transcriber or FakeTranscriber(),
         assistant=assistant or FakeAssistant(),
+        history=FakeHistory(),
     )
     # raise_server_exceptions=False so a crash comes back as the 500 the app would see.
     return TestClient(app, raise_server_exceptions=False)
