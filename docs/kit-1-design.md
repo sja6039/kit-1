@@ -262,6 +262,14 @@ The `safety` action comes from a `flag_safety` tool: Claude calls it with one sp
 - Trade-off: no desk photos yet, so risks Kit should see rather than hear about (a puffed battery on the desk) aren't scored. Add photo cases with the box test set (M3-01), since those need real desk photos taken for the purpose.
 - CI never runs it (tests never call the real API).
 
+### Decision: Claude learns the time and timers from a line at the top of each question (2026-12-17)
+
+Every question starts with a short "[Kit]" text block: the local time and date in `KIT_TIMEZONE`, and the timers the app says are running, with ids and when they fire. Claude answers "what timers are running?" from it without a tool, and `cancel_timer` accepts only an id from that list. The system prompt stays the same for every question, so it can be cached later.
+
+- `set_timer` takes either seconds from now or a 24-hour local time (the next one, so 9:30 asked at 14:00 means tomorrow), from 5 seconds to 24 hours away. The server converts it to UTC and makes the id.
+- Trade-off: about 30 extra input tokens a question (well under $0.001).
+- `KIT_TIMEZONE` defaults to UTC, with a warning at startup, rather than guessing from the container (Docker containers usually say UTC anyway).
+
 ### Decision: timers live in the desktop app (2026-12-16)
 
 A timer has to make a sound at the desk, and the app is what's at the desk. Claude returns a `set_timer` action; the app keeps the timer, and when it fires asks the server's `/speak` endpoint to say the reminder.

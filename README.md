@@ -104,7 +104,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
 | Spoken replies | Planned | Planned |
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | Planned (M2-08) |
-| Timers and reminders | Planned | Planned |
+| Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Planned (M2-09 desktop part) |
 | Project notebook | Planned | Planned |
 | History | Planned | Planned |
 
