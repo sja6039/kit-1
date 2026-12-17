@@ -41,7 +41,7 @@ The desktop app only captures and displays. The server on the homelab does the w
 | `server/` | Python server: HTTP API, Claude tool loop, tools, speech, image handling |
 | `desktop/` | Tauri app for Windows: hotkey, mic, camera, box overlay, doc tabs |
 | `docs/` | One doc per job (see Guides) |
-| `scripts/` | Small scripts CI and setup run |
+| `scripts/` | Small scripts: typed questions, scoring test sets (these cost money) |
 
 Full tree and the recipes for adding things: [docs/repo-layout.md](docs/repo-layout.md).
 
@@ -71,7 +71,15 @@ cd server
 uv run --env-file ../.env python ../scripts/ask_claude.py "What's Ohm's law?"
 ```
 
-It prints the answer, its cost and this month's spend. `Not answered: claude_unavailable` means Claude couldn't be reached; the server log line above it says why (often the API key).
+**Score Kit's safety warnings** (PRD F-8; 20 questions, about $0.30, only when you mean to):
+
+```sh
+uv run --env-file ../.env python ../scripts/score_safety.py --yes
+```
+
+It prints each question, whether Kit warned, and PASS when at least 9 of 10 risks were flagged with at most 2 false alarms.
+
+`ask_claude.py` prints the answer, its cost and this month's spend. `Not answered: claude_unavailable` means Claude couldn't be reached; the server log line above it says why (often the API key).
 
 **Desktop app** (Windows, with [Node.js LTS](https://nodejs.org/) and [Rust](https://rustup.rs/)):
 
@@ -95,7 +103,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Live video | n/a (stays on the desktop) | Planned |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
 | Spoken replies | Planned | Planned |
-| Safety callouts | Planned | Planned |
+| Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | Planned (M2-08) |
 | Timers and reminders | Planned | Planned |
 | Project notebook | Planned | Planned |
 | History | Planned | Planned |

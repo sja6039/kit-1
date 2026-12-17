@@ -2,7 +2,7 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03) with camera frames (M2-01) and tools that open datasheets and pages, plus web search (M2-03). Speech recognition isn't connected until M1-02, so for now every spoken question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/speak`, `/notes` and `/track` come with later tickets.
+> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03) with camera frames (M2-01) and tools that open datasheets and pages, plus web search (M2-03), and safety notes (M2-07). Speech recognition isn't connected until M1-02, so for now every spoken question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/speak`, `/notes` and `/track` come with later tickets.
 
 ## Endpoint and auth
 
@@ -64,7 +64,7 @@ The app carries these out in order. Box coordinates are pixels on the frame the 
 |---|---|---|
 | `highlight` | `boxes`: list of `{label, x, y, w, h}` | Draws labeled boxes on the live video; with `/track` open, they follow the parts |
 | `open_tab` | `url` (always `https://`), `title` | Opens the page in a new tab in the side panel. At most two per answer. |
-| `safety` | `message` | Shows a safety callout above the answer and speaks it first |
+| `safety` | `message` | Shows a safety callout above the answer and speaks it first. At most one per answer. |
 | `set_timer` | `id`, `label`, `fire_at` (UTC time) | Starts a timer; when it fires, shows `label` and speaks it through `/speak` |
 | `cancel_timer` | `id` | Stops that timer |
 

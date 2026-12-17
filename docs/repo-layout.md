@@ -15,6 +15,7 @@ kit-1/
   server/                   # Python server, runs on the homelab
     pyproject.toml          # dependencies and tool settings (ruff, pyright, pytest)
     uv.lock                 # exact dependency versions
+    evals/                  # test sets (made-up questions; never real history or photos)
     src/kit_server/
       main.py               # wiring only: settings, tool registry, HTTP app
       settings.py           # reads .env into one typed Settings object
@@ -31,7 +32,8 @@ kit-1/
         prompt.py           # the system prompt ("How Kit should talk")
         pricing.py          # dollars from token usage, per model
         budget.py           # this month's spend, kept in data/budget.json
-      tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks)
+      tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks) and kit.py (Kit's toolbox)
+      evals/                # scoring for test sets that measure Kit against the PRD
       speech/               # (M1-02) Whisper transcription and the local voice model
       storage/              # (M1-04) SQLite: history and project notes (only module that touches the database)
       vision/               # pure, no I/O
@@ -53,7 +55,7 @@ kit-1/
       tauri.conf.json       # window, security policy (CSP), bundle
       capabilities/         # what the web app may ask Rust to do; core only for now
   docs/                     # one doc per job (see README Guides)
-  scripts/                  # small scripts CI and setup run
+  scripts/                  # typed questions and test-set runs (call Claude; cost money)
     ask_claude.py           # ask Claude a typed question through the server's code
   .github/
     pull_request_template.md
