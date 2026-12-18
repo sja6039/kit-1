@@ -108,7 +108,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Live video | n/a (stays on the desktop) | Fills the main area; camera picker, on/off toggle, CAMERA ON indicator |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
 | Spoken replies | `POST /speak` (M2-05) | Speaks each answer sentence by sentence through the headset; mute with M |
-| Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | Planned (M2-08) |
+| Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | A ⚠ SAFETY box above the answer, spoken before it |
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Planned (M2-09 desktop part) |
 | Project notebook | Planned | Planned |
 | History | Saved and searchable (`GET /history`) | History panel with search |

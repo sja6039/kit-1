@@ -343,6 +343,7 @@ The setup screen saves them on this PC, after checking them against the server. 
 Sam is new to electronics, so a risk must stand out from the answer, not hide in the middle of it. Claude returns safety notes through a `safety` action; the app shows them as a distinct callout and speaks them first.
 
 - Trade-off: the system prompt and test set must keep Claude flagging risks without crying wolf (F-8's limits).
+- In the app (M2-08, 2026-12-18): a `⚠ SAFETY` box above the answer, bordered in the danger colour (kept for safety only, see `theme.ts`). It's announced to screen readers (`role="alert"`) and spoken as written, before the answer. Muted, it's still shown. One note per answer, capped at 300 characters.
 
 ### Decision: "Hey Kit" as the future wake phrase (2026-12-16)
 
