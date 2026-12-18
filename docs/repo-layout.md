@@ -65,6 +65,7 @@ kit-1/
       tabs/                 # the tab panel: https-only tab state, native child webviews (host.ts)
       speech/               # speaking answers: sentence splitting, the play queue, mute
       timers/               # timers: the store (fires reminders), countdown list, close warning
+      overlay/              # Kit's boxes: reading highlight actions, placing them on the video
       history/              # the history panel
       actions/              # (M2-04) one file per action handler, plus registry.ts
       video/                # (M2-02) live camera feed, question frame, box overlay

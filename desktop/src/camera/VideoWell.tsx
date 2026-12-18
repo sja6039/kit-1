@@ -4,7 +4,15 @@
  * through a ref (`VideoWellHandle`) to grab the frame at hotkey release.
  */
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { captureFrame, listCameras, openCamera, stopCamera, type CameraInfo } from "./camera";
+import { placeBoxes, type PinnedBoxes } from "../overlay/boxes";
+import {
+  captureFrame,
+  listCameras,
+  openCamera,
+  stopCamera,
+  type CameraInfo,
+  type CapturedFrame,
+} from "./camera";
 import {
   loadCameraPreferences,
   saveCameraPreferences,
@@ -12,18 +20,26 @@ import {
 } from "./preferences";
 
 export interface VideoWellHandle {
-  /** The current frame as JPEG bytes, or null when the camera is off or not showing video. */
-  captureFrame(): Promise<Uint8Array | null>;
+  /** The current frame as JPEG with its size, or null when the camera is off or not showing. */
+  captureFrame(): Promise<CapturedFrame | null>;
 }
+
+/** Pixels above a box needed to show its label there. */
+const LABEL_ROOM = 22;
 
 type Opened = { key: string; status: "on" } | { key: string; status: "failed"; problem: string };
 
 export function VideoWell({
   ref,
+  pinned = null,
+  onClearBoxes,
   media = navigator.mediaDevices,
   storage = localStorage,
 }: {
   ref?: Ref<VideoWellHandle>;
+  /** Kit's boxes for the last answer, drawn over the video (PRD F-4). */
+  pinned?: PinnedBoxes | null;
+  onClearBoxes?: () => void;
   media?: Pick<MediaDevices, "getUserMedia" | "enumerateDevices">;
   storage?: Storage;
 }) {
@@ -34,6 +50,21 @@ export function VideoWell({
   // The result of the last attempt to open a camera, for the camera it was for.
   const [opened, setOpened] = useState<Opened | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const well = useRef<HTMLElement>(null);
+  const [wellSize, setWellSize] = useState({ width: 0, height: 0 });
+
+  // Boxes are placed in the well's pixels, so follow its size (window resize, F11, tabs).
+  useEffect(() => {
+    const element = well.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setWellSize({ width: element.clientWidth, height: element.clientHeight });
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   const key = preferences.deviceId ?? "default";
   const state = !preferences.on ? "off" : opened?.key !== key ? "starting" : opened.status;
@@ -92,8 +123,10 @@ export function VideoWell({
     [state],
   );
 
+  const placed = state === "on" && pinned ? placeBoxes(pinned, wellSize) : [];
+
   return (
-    <main className="video-well">
+    <main className="video-well" ref={well}>
       <video
         ref={video}
         className={`video ${state === "on" ? "" : "hidden"}`}
@@ -113,8 +146,27 @@ export function VideoWell({
                 : ""}
         </p>
       )}
+      {placed.length > 0 && (
+        <div className="box-overlay" aria-label="Kit's boxes">
+          {placed.map((box, index) => (
+            <div
+              key={`${String(index)} ${box.label}`}
+              // Near the top edge the label goes inside, or it would be cut off.
+              className={`kit-box ${box.top < LABEL_ROOM ? "label-inside" : ""}`}
+              style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+            >
+              <span className="kit-box-label mono">{box.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="video-controls mono">
         {state === "on" && <span className="camera-on">● CAMERA ON</span>}
+        {placed.length > 0 && onClearBoxes && (
+          <button className="button mono" type="button" onClick={onClearBoxes}>
+            CLEAR BOXES
+          </button>
+        )}
         {cameras.length > 1 && (
           <select
             className="button mono"
