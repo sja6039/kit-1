@@ -1,12 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the app's own page may ask Rust to do: the core set, full screen, its one hotkey, and the child webviews that show tabs. Pages opened in tabs are remote, so no capability applies to them.",
+  "description": "What the app's own page may ask Rust to do: the core set, full screen, closing its own window (after the timers warning), its one hotkey, and the child webviews that show tabs. Pages opened in tabs are remote, so no capability applies to them.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",
+    "core:window:allow-destroy",
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister",
     "core:webview:allow-create-webview",

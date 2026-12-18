@@ -387,3 +387,73 @@ body {
   font-weight: 600;
   color: var(--color-text);
 }
+
+/* --- Timers and reminders (M2-09) ----------------------------------------------------- */
+
+.timers {
+  margin: 0 0 12px;
+}
+
+.reminder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 2px solid var(--color-accent);
+  background: var(--color-surface);
+}
+
+.reminder .label {
+  color: var(--color-accent);
+  margin: 0;
+}
+
+.reminder-label {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.timer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timer-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.countdown {
+  min-width: 4.5em;
+  color: var(--color-accent);
+}
+
+.timer-label {
+  flex: 1;
+}
+
+.close-warning {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 10;
+  max-width: 360px;
+  padding: 14px 16px;
+  border: 2px solid var(--color-danger);
+  background: var(--color-surface);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 50%);
+}
+
+.close-warning p {
+  margin: 0 0 12px;
+}
+
+.close-warning-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
