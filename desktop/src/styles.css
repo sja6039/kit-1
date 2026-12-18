@@ -457,3 +457,12 @@ body {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* --- Notes panel (M3-06): shares the history panel's column and look ---------------- */
+
+.note-edit {
+  width: 100%;
+  min-height: 5em;
+  resize: vertical;
+  font: inherit;
+}

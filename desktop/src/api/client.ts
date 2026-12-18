@@ -52,6 +52,19 @@ export interface HistoryPage {
   next_before: number | null;
 }
 
+/** A note in Sam's project notebook (docs/calling-kit.md, Notes). */
+export interface Note {
+  id: number;
+  project: string;
+  text: string;
+  noted_at: string;
+}
+
+export interface Projects {
+  names: string[];
+  current: string | null;
+}
+
 /** What goes with a question besides the recording. */
 export interface AskExtras {
   /** The camera frame at hotkey release, as JPEG bytes; left out when the camera is off. */
@@ -82,6 +95,10 @@ export interface KitClient {
   ask(wav: Uint8Array, sessionId: string, extras?: AskExtras): Promise<AskReply>;
   history(options?: { q?: string; before?: number | null; limit?: number }): Promise<HistoryPage>;
   deleteHistory(): Promise<void>;
+  projects(): Promise<Projects>;
+  notes(options?: { project?: string | null; q?: string }): Promise<Note[]>;
+  updateNote(id: number, text: string): Promise<Note>;
+  deleteNote(id: number): Promise<void>;
   /** Kit saying `text`, as WAV bytes (POST /speak). One sentence at a time works best. */
   speak(text: string, signal?: AbortSignal): Promise<ArrayBuffer>;
 }
@@ -164,6 +181,33 @@ export function createClient(options: {
 
     async deleteHistory() {
       await call("/history", { method: "DELETE", headers: authorized });
+    },
+
+    async projects() {
+      const response = await call("/projects", { method: "GET", headers: authorized });
+      return (await response.json()) as Projects;
+    },
+
+    async notes({ project, q } = {}) {
+      const params = new URLSearchParams();
+      if (project) params.set("project", project);
+      if (q?.trim()) params.set("q", q.trim());
+      const query = params.size ? `?${params.toString()}` : "";
+      const response = await call(`/notes${query}`, { method: "GET", headers: authorized });
+      return (await response.json()) as Note[];
+    },
+
+    async updateNote(id, text) {
+      const response = await call(`/notes/${String(id)}`, {
+        method: "PATCH",
+        headers: { ...authorized, "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      return (await response.json()) as Note;
+    },
+
+    async deleteNote(id) {
+      await call(`/notes/${String(id)}`, { method: "DELETE", headers: authorized });
     },
 
     async speak(text, signal) {
