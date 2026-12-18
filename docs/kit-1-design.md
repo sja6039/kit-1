@@ -440,6 +440,14 @@ Timers live only in the app (PRD F-9). `timers/store.ts` is a plain store, not b
   - Times come from the server's clock (`fire_at`), so the two clocks must agree. Both use network time.
   - A Windows sleep delays a reminder until wake.
 
+### Decision: boxes are pinned to the captured frame's size and placed with the contain maths (2026-12-18)
+
+The server sends boxes in pixels of the frame the app sent. The app keeps that frame's size from the moment of capture (`captureFrame` now returns `{jpeg, width, height}`), so boxes stay right if the camera's resolution changes before the answer arrives.
+
+- `overlay/boxes.ts`'s `placeBoxes` maps frame pixels onto the video well. The video uses `object-fit: contain`, so it's scaled to fit and centred, with bars at the sides or top and bottom.
+- The well's size is followed with a ResizeObserver, so boxes stay on their parts through window resizes, F11 and tabs opening.
+- Boxes are pinned: they don't follow parts yet (M4-01 and M4-02). They clear on the next question, CLEAR BOXES or Esc, and are hidden while the camera is off.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
