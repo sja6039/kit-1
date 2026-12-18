@@ -2,7 +2,7 @@
 
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
-> **Status (2026-12-17):** M0-01 and M0-02 done: the Kit container runs CUDA in Docker, so M1-02 (Whisper) can start. Other tickets in review are listed in their own PRs.
+
 
 ## Stage 0: Setup
 
