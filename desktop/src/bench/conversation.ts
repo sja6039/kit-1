@@ -2,7 +2,8 @@
  * What the screen shows about the current question, as a pure reducer so every transition
  * is tested: ready → listening (key held) → thinking (key released) → answered or a notice.
  */
-import type { AskReply } from "../api/client";
+import type { AskReply, Source } from "../api/client";
+import { safeHttpsUrl } from "../tabs/tabs";
 
 export type Phase = "ready" | "listening" | "thinking";
 
@@ -11,7 +12,7 @@ export interface ConversationState {
   /** What Kit heard, for the last question. */
   transcript: string | null;
   /** Kit's answer to the last question. */
-  answer: { text: string; costUsd: number } | null;
+  answer: { text: string; costUsd: number; sources: Source[] } | null;
   /** A message instead of an answer: not answered, or something went wrong. */
   notice: { message: string; tone: "info" | "error" } | null;
 }
@@ -48,7 +49,11 @@ export function conversationReducer(
         return {
           phase: "ready",
           transcript: event.reply.transcript,
-          answer: { text: event.reply.text, costUsd: event.reply.cost_usd },
+          answer: {
+            text: event.reply.text,
+            costUsd: event.reply.cost_usd,
+            sources: (event.reply.sources ?? []).filter((source) => safeHttpsUrl(source.url)),
+          },
           notice: null,
         };
       }

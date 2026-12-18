@@ -11,7 +11,7 @@ export type Reason =
   | "claude_refused"
   | "claude_unavailable";
 
-/** Action handlers arrive with later tickets (M2-04 onward); unknown types are ignored. */
+/** One thing the app does after an answer; see bench/actions.ts. Unknown types are ignored. */
 export interface Action {
   type: string;
   [field: string]: unknown;
@@ -22,7 +22,14 @@ export interface Answered {
   transcript: string;
   text: string;
   actions: Action[];
+  /** Pages the answer drew on when Claude searched the web; shown with the answer. */
+  sources?: Source[];
   cost_usd: number;
+}
+
+export interface Source {
+  url: string;
+  title: string;
 }
 
 export interface NotAnswered {

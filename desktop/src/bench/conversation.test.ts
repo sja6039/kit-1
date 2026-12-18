@@ -31,7 +31,7 @@ describe("conversation", () => {
     expect(done).toEqual({
       phase: "ready",
       transcript: "what's ohm's law?",
-      answer: { text: "V = IR.", costUsd: 0.012 },
+      answer: { text: "V = IR.", costUsd: 0.012, sources: [] },
       notice: null,
     });
   });
@@ -80,5 +80,29 @@ describe("conversation", () => {
     const state = run({ type: "pressed" }, { type: "failed", message: "x" }, { type: "pressed" });
 
     expect(state.notice).toBeNull();
+  });
+
+  it("keeps only https sources with the answer", () => {
+    const state = run(
+      { type: "pressed" },
+      { type: "released" },
+      {
+        type: "replied",
+        reply: {
+          answered: true,
+          transcript: "q",
+          text: "a",
+          actions: [],
+          sources: [
+            { url: "https://www.ti.com/product/NE555", title: "NE555" },
+            { url: "http://insecure.example", title: "no" },
+          ],
+          cost_usd: 0.02,
+        },
+      },
+    );
+    expect(state.answer?.sources).toEqual([
+      { url: "https://www.ti.com/product/NE555", title: "NE555" },
+    ]);
   });
 });
