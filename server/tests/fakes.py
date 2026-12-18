@@ -6,6 +6,7 @@ import wave
 from kit_server.answers import Answered, NotAnswered
 from kit_server.api.ask import Question
 from kit_server.storage.history import HistoryEntry
+from kit_server.storage.notebook import Note, Project
 
 # Made-up, long enough to pass the settings check; never used anywhere real.
 TEST_TOKEN = "test-token-0123456789-abcdefghijklmnop"  # noqa: S105  # made up
@@ -13,6 +14,25 @@ TEST_TOKEN = "test-token-0123456789-abcdefghijklmnop"  # noqa: S105  # made up
 # The smallest valid headers; enough for the signature check (full decoding is M2-01).
 TINY_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 16
 TINY_PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+
+class FakeNotebook:
+    """An empty notebook, for app tests that don't touch notes."""
+
+    def projects(self) -> list[Project]:
+        return []
+
+    def current(self) -> Project | None:
+        return None
+
+    def list_notes(self, *, project: str | None = None, query: str | None = None) -> list[Note]:
+        return []
+
+    def update_note(self, note_id: int, text: str) -> Note:
+        raise KeyError(note_id)
+
+    def delete_note(self, note_id: int) -> None:
+        raise KeyError(note_id)
 
 
 class FakeSpeaker:

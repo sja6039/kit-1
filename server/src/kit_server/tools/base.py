@@ -66,6 +66,8 @@ class Toolbox:
 
     tools: Sequence[Tool] = ()
     web_searches_per_question: int = 0
+    # Extra facts for each question's [Kit] line, like the current project. Blocking.
+    context: Callable[[], str] | None = None
     _by_name: dict[str, Tool] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:

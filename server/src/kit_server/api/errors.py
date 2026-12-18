@@ -1,4 +1,5 @@
-"""Error responses: one JSON shape for every 400, 401, 413 and 500 (docs/calling-kit.md#errors).
+"""Error responses: one JSON shape for every 400, 401, 404, 413 and 500
+(docs/calling-kit.md#errors).
 
     {"error": "bad_request", "field": "session_id", "message": "session_id is required: ..."}
 
@@ -17,7 +18,7 @@ from fastapi.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
 
-ErrorCode = Literal["bad_request", "unauthorized", "too_large", "server_error"]
+ErrorCode = Literal["bad_request", "unauthorized", "not_found", "too_large", "server_error"]
 
 
 class RequestRejectedError(Exception):
