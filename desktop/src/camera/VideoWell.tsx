@@ -1,0 +1,159 @@
+/**
+ * The live desk video (PRD F-2): fills Kit's main area, with a camera picker, an on/off
+ * toggle, and a "CAMERA ON" indicator whenever the camera is running. Bench reaches it
+ * through a ref (`VideoWellHandle`) to grab the frame at hotkey release.
+ */
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { captureFrame, listCameras, openCamera, stopCamera, type CameraInfo } from "./camera";
+import {
+  loadCameraPreferences,
+  saveCameraPreferences,
+  type CameraPreferences,
+} from "./preferences";
+
+export interface VideoWellHandle {
+  /** The current frame as JPEG bytes, or null when the camera is off or not showing video. */
+  captureFrame(): Promise<Uint8Array | null>;
+}
+
+type Opened = { key: string; status: "on" } | { key: string; status: "failed"; problem: string };
+
+export function VideoWell({
+  ref,
+  media = navigator.mediaDevices,
+  storage = localStorage,
+}: {
+  ref?: Ref<VideoWellHandle>;
+  media?: Pick<MediaDevices, "getUserMedia" | "enumerateDevices">;
+  storage?: Storage;
+}) {
+  const [preferences, setPreferences] = useState<CameraPreferences>(() =>
+    loadCameraPreferences(storage),
+  );
+  const [cameras, setCameras] = useState<CameraInfo[]>([]);
+  // The result of the last attempt to open a camera, for the camera it was for.
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+
+  const key = preferences.deviceId ?? "default";
+  const state = !preferences.on ? "off" : opened?.key !== key ? "starting" : opened.status;
+
+  function update(next: CameraPreferences) {
+    setPreferences(next);
+    saveCameraPreferences(next, storage);
+  }
+
+  const forgetMissingCamera = useEffectEvent(() => {
+    update({ ...preferences, deviceId: null });
+  });
+
+  useEffect(() => {
+    if (!preferences.on) return;
+    const element = video.current;
+    const requested = preferences.deviceId;
+    const requestedKey = requested ?? "default";
+    let stream: MediaStream | null = null;
+    let current = true;
+    openCamera(requested, media)
+      .then(async (started) => {
+        if (!current) {
+          stopCamera(started);
+          return;
+        }
+        stream = started;
+        if (element) element.srcObject = started;
+        setOpened({ key: requestedKey, status: "on" });
+        // Labels are only readable once the camera is allowed, so list after opening.
+        setCameras(await listCameras(media));
+      })
+      .catch((error: unknown) => {
+        if (!current) return;
+        const name = error instanceof DOMException ? error.name : "";
+        if (requested && (name === "NotFoundError" || name === "OverconstrainedError")) {
+          // The saved camera is unplugged: fall back to the default one.
+          forgetMissingCamera();
+          return;
+        }
+        setOpened({ key: requestedKey, status: "failed", problem: cameraProblem(name) });
+      });
+    return () => {
+      current = false;
+      if (stream) stopCamera(stream);
+      if (element) element.srcObject = null;
+    };
+  }, [preferences.on, preferences.deviceId, media]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      captureFrame: () =>
+        state === "on" && video.current ? captureFrame(video.current) : Promise.resolve(null),
+    }),
+    [state],
+  );
+
+  return (
+    <main className="video-well">
+      <video
+        ref={video}
+        className={`video ${state === "on" ? "" : "hidden"}`}
+        autoPlay
+        muted
+        playsInline
+        aria-label="Live desk video"
+      />
+      {state !== "on" && (
+        <p className="mono muted video-message">
+          {state === "off"
+            ? "CAMERA OFF. KIT ANSWERS WITHOUT SEEING THE DESK."
+            : state === "starting"
+              ? "STARTING CAMERA…"
+              : opened?.status === "failed"
+                ? opened.problem
+                : ""}
+        </p>
+      )}
+      <div className="video-controls mono">
+        {state === "on" && <span className="camera-on">● CAMERA ON</span>}
+        {cameras.length > 1 && (
+          <select
+            className="button mono"
+            aria-label="Camera"
+            value={preferences.deviceId ?? cameras[0].deviceId}
+            onChange={(event) => {
+              update({ ...preferences, deviceId: event.target.value });
+            }}
+          >
+            {cameras.map((camera) => (
+              <option key={camera.deviceId} value={camera.deviceId}>
+                {camera.label}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          className="button mono"
+          type="button"
+          onClick={() => {
+            update({ ...preferences, on: !preferences.on });
+          }}
+        >
+          {preferences.on ? "CAMERA OFF" : "CAMERA ON"}
+        </button>
+      </div>
+    </main>
+  );
+}
+
+function cameraProblem(name: string): string {
+  if (name === "NotAllowedError") {
+    return "KIT ISN'T ALLOWED TO USE THE CAMERA. ALLOW IT IN WINDOWS SETTINGS, PRIVACY, CAMERA.";
+  }
+  if (name === "NotFoundError" || name === "OverconstrainedError") {
+    return "NO CAMERA FOUND. PLUG ONE IN, THEN TURN THE CAMERA OFF AND ON.";
+  }
+  if (name === "NotReadableError") {
+    return "THE CAMERA IS BUSY. CLOSE OTHER APPS USING IT, THEN TURN IT OFF AND ON.";
+  }
+  return "THE CAMERA DIDN'T START. TURN IT OFF AND ON TO TRY AGAIN.";
+}

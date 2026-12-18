@@ -7,10 +7,15 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
 import { createClient, KitError } from "../api/client";
 import { startRecording, type Recording } from "../audio/recorder";
+import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
 import { MAX_RECORDING_SECONDS } from "../audio/wav";
 import { HistoryPanel } from "../history/HistoryPanel";
 import { HOTKEY_LABEL, usePushToTalk } from "../ptt/hotkey";
 import type { Settings } from "../settings/settings";
+import { TabPanel } from "../tabs/TabPanel";
+import { tauriTabHost } from "../tabs/host";
+import { initialTabs, tabsReducer } from "../tabs/tabs";
+import { tabsToOpen } from "./actions";
 import { conversationReducer, initialConversation } from "./conversation";
 
 /** One ID per app run: groups follow-up questions (F-6). Restarting the app starts fresh. */
@@ -28,10 +33,14 @@ export function Bench({
 }) {
   const client = useMemo(() => createClient(settings), [settings]);
   const [state, dispatch] = useReducer(conversationReducer, initialConversation);
+  const [tabs, dispatchTabs] = useReducer(tabsReducer, initialTabs);
+  // Native child webviews in the app; iframes in a plain browser (npm run dev).
+  const tabHost = useMemo(() => (isTauri() ? tauriTabHost() : null), []);
   const [server, setServer] = useState<ServerState>("checking");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [listeningSeconds, setListeningSeconds] = useState(0);
   const recording = useRef<Promise<Recording> | null>(null);
+  const videoWell = useRef<VideoWellHandle>(null);
 
   useEffect(() => {
     let current = true;
@@ -73,9 +82,16 @@ export function Bench({
     dispatch({ type: "released" });
     const pending = recording.current;
     recording.current = null;
+    // The frame at the moment of release goes with the question (F-2); grab it first.
+    const frame = videoWell.current?.captureFrame().catch(() => null) ?? Promise.resolve(null);
     try {
       const wav = await (await pending).stop();
-      dispatch({ type: "replied", reply: await client.ask(wav, SESSION_ID) });
+      const image = await frame;
+      const reply = await client.ask(wav, SESSION_ID, { image });
+      dispatch({ type: "replied", reply });
+      if (reply.answered) {
+        for (const tab of tabsToOpen(reply.actions)) dispatchTabs({ type: "open", ...tab });
+      }
     } catch (problem) {
       dispatch({
         type: "failed",
@@ -145,10 +161,12 @@ export function Bench({
         </button>
       </header>
 
-      <div className="bench">
-        <main className="video-well">
-          <p className="mono muted">Live video arrives with ticket M2-02.</p>
-        </main>
+      <div className={`bench ${tabs.tabs.length > 0 ? "with-tabs" : ""}`}>
+        <VideoWell ref={videoWell} />
+
+        {tabs.tabs.length > 0 && (
+          <TabPanel state={tabs} dispatch={dispatchTabs} host={tabHost} covered={historyOpen} />
+        )}
 
         <section className="answer-column" aria-live="polite">
           {state.transcript && (
@@ -161,6 +179,27 @@ export function Bench({
             <>
               <h2 className="mono label">KIT</h2>
               <p className="answer-text">{state.answer.text}</p>
+              {state.answer.sources.length > 0 && (
+                <>
+                  <h2 className="mono label">SOURCES</h2>
+                  <ul className="sources">
+                    {state.answer.sources.map((source) => (
+                      <li key={source.url}>
+                        <button
+                          type="button"
+                          className="source mono"
+                          title={source.url}
+                          onClick={() => {
+                            dispatchTabs({ type: "open", url: source.url, title: source.title });
+                          }}
+                        >
+                          {source.title || new URL(source.url).hostname}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <p className="mono muted cost">${state.answer.costUsd.toFixed(3)}</p>
             </>
           )}

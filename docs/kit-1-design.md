@@ -395,22 +395,26 @@ One `compose.yaml` at the repo root builds the server from a CUDA 12 image and g
 - Set aside: running from a uv environment directly in CT 102 (CUDA libraries would then be installed by hand on the container).
 - To undo: run `uv run --env-file ../.env kit-server` in `server/` with CUDA 12 and cuDNN 9 installed.
 
-### Decision: spoken replies use Piper on the CPU, one sentence at a time (2026-12-18)
+### Decision: the question frame is a full-resolution JPEG, grabbed at release (2026-12-18)
 
-The PRD and build plan said "Kokoro on the GPU, else Piper". Measured on the dev container (2 CPU cores) on 2026-12-18, for the first sentence of a typical answer:
+When the hotkey is released, the app draws the current video frame onto an in-memory canvas at the camera's own resolution (up to 1920x1080) and encodes it as JPEG at quality 0.9, about 200 to 500 KB. The server fits it for Claude (M2-01), so the app doesn't resize. Nothing is written to disk; the canvas and bytes are dropped after the request.
 
-| Voice | Time to make the first sentence | Notes |
-|---|---|---|
-| Kokoro v1.0 (ONNX, CPU) | about 2.4 s | Best sound; too slow on the CPU for the 1.5 s target |
-| Piper `en_US-lessac-medium` | about 0.2 to 0.3 s | Clear, a little flatter; the default |
+- Trade-off: a 1080p frame takes a moment longer to upload than a small one, on a home network about 10 ms.
+- Set aside: resizing in the app (the server already does it, and scaling boxes back is simpler with one size); PNG (several times larger for camera images).
+- The video shows the whole frame (letterboxed if the screen shape differs), so what Sam sees is what Kit sees. Boxes (M3-03) will be drawn in the same frame coordinates.
+- The camera choice and on/off live in local storage, like the server settings.
 
-Kokoro on the GPU would need the GPU build of onnxruntime, which can't be installed beside the CPU build that faster-whisper uses, and whose support for Pascal is uncertain. Piper is fast enough on the CPU and leaves the GPU to Whisper.
+### Decision: tabs are child webviews inside Kit's window (2026-12-18)
 
-- `POST /speak` takes one sentence or short answer; the app (M2-06) sends the answer sentence by sentence, so speech starts after the first.
-- Units are spelled out on the server (`speech/voice.py`, `speakable`), so every client gets the same reading.
-- The voice is `KIT_VOICE`; Sam picks the final one (PRD open question). `en_US-lessac-medium` is the default; `en_US-ljspeech-medium` and `en_US-hfc_female-medium` are similar speed.
-- Trade-off: Piper sounds less natural than Kokoro. Piper (`piper-tts`) and espeak-ng are GPL-3.0; they're server dependencies that are installed, not shipped in this repo.
-- To undo: a Kokoro `VoiceModel` behind the same interface, if a GPU build can share the container with faster-whisper.
+A tab is a real browser pane (a Tauri child webview, from the `unstable` feature) laid over the tab panel's content area and moved with it. An iframe was set aside: most datasheet and parts sites forbid being framed, so the tab would be blank.
+
+- Only `https://` URLs open: the server checks, and the app checks again before opening (`tabs/tabs.ts`, same rules as the server).
+- The pages are remote, and Tauri capabilities apply only to the app's own page, so a tab can't call any of Kit's commands. The app page gained only the permissions to create, place, show, hide and close webviews.
+- Native panes draw above the app's HTML, so they hide while the history panel is open, and close when the setup screen opens.
+- At most 6 tabs; opening a seventh closes the oldest. Opening a page that's already open switches to it.
+- Trade-off: depends on Tauri's `unstable` multi-webview API; a Tauri update could change it.
+- Set aside: an "open in your browser" button (needs a plugin that launches programs, which CLAUDE.md rule 6 keeps out).
+- In a plain browser (`npm run dev`), tabs fall back to sandboxed iframes.
 
 ## Gotchas
 
