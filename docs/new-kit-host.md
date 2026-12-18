@@ -1,6 +1,6 @@
 # Set up a new Kit host
 
-How to get from a bare Proxmox host to a Kit container that runs CUDA in Docker. These are the commands that worked for M0-01 on 2026-12-17. Every step runs as root on the Proxmox host or inside the Kit container, so Sam does them by hand (see the PRD's "Always ask Sam first").
+How to get from a bare Proxmox host to a Kit container that runs CUDA in Docker, then the Kit server in it. Steps 1 to 6 are the commands that worked for M0-01 on 2026-12-17; step 7 came with M1-02 and is checked on its first run. Every step runs as root on the Proxmox host or inside the Kit container, so Sam does them by hand (see the PRD's "Always ask Sam first").
 
 **What it was tested on:**
 
@@ -138,6 +138,52 @@ pct exec 102 -- docker run --rm --gpus all nvidia/cuda:12.9.1-base-ubuntu24.04 n
 ```
 
 This proves step 3 works: the devices exist before CT 102 starts, and the GPU reaches Docker with no manual steps. It passed on 2026-12-17.
+
+## 7. Run the Kit server
+
+All in CT 102 (`pct enter 102`). The server runs in Docker with the GPU; history, the budget counter and the Whisper weights live in Docker volumes, so rebuilding the image keeps them.
+
+**7a. Get the code and the settings:**
+
+```bash
+apt install -y git docker-compose openssh-client
+git clone https://github.com/sja6039/kit-1.git /opt/kit-1
+cd /opt/kit-1
+scp sam@192.168.5.60:projects/kit-1/.env .env   # from the dev container; it holds the API key
+chmod 600 .env
+sed -i 's|^KIT_WHISPER_MODEL=[^#]*|KIT_WHISPER_MODEL=large-v3   |' .env
+```
+
+`.env` is the only place the API key lives in this container. `compose.yaml` points the data and model folders at the volumes whatever `.env` says.
+
+**7b. Build and start** (the first build pulls a CUDA 12 image of about 4 GB; the first start downloads Whisper large-v3, about 3 GB):
+
+```bash
+docker compose up -d --build
+docker compose logs -f kit-server     # Ctrl+C once it says "Uvicorn running"
+```
+
+The log must show `device=cuda`. `device=cpu` means Docker didn't get the GPU: re-check step 5.
+
+**7c. Check that Kit hears on the GPU**, with the generated test clip from the repo (one real Claude call, about $0.03):
+
+```bash
+TOKEN=$(sed -n 's/^KIT_CLIENT_TOKEN=\([A-Za-z0-9_-]*\).*/\1/p' .env)
+curl -s -H "Authorization: Bearer $TOKEN" -F session_id=gpu-check \
+  -F "audio=@server/tests/speech/fixtures/question.wav;type=audio/wav" http://localhost:8700/ask
+unset TOKEN
+docker compose logs kit-server | grep -E "loading Whisper|Whisper ready|transcribed"
+```
+
+**Done when** the reply's `transcript` is "Kit, what's the resistor value for a red LED on 5 volts?" and the `transcribed` log line shows the time Whisper took.
+
+**7d. Point the desktop app at CT 102:** in the app, **SETUP**, then the Kit container's address (`hostname -I` in CT 102) and the same token. Stop the server on the dev container.
+
+**Updating the server later:**
+
+```bash
+cd /opt/kit-1 && git pull && docker compose up -d --build
+```
 
 ## Updating the driver later
 

@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-17):** server has `/ask` with Claude, history, camera-frame fitting (M2-01), the first tools (M2-03), safety notes (M2-07) and timers (M2-09); desktop records with the hotkey and shows answers and history (M1-05).
+> **Status (2026-12-17):** server has `/ask` with Whisper (M1-02) and Claude, history, camera-frame fitting (M2-01), tools (M2-03), safety notes (M2-07) and timers (M2-09); desktop records with the hotkey and shows answers and history (M1-05).
 
 ## Tree
 
@@ -12,6 +12,7 @@ kit-1/
   CLAUDE.md                 # rules for coding agents
   LICENSE                   # MIT
   .env_example              # setting names only, never values
+  compose.yaml              # runs the server in the Kit container, with the GPU and two volumes
   server/                   # Python server, runs on the homelab
     pyproject.toml          # dependencies and tool settings (ruff, pyright, pytest)
     uv.lock                 # exact dependency versions
@@ -20,7 +21,6 @@ kit-1/
       main.py               # wiring only: settings, tool registry, HTTP app
       settings.py           # reads .env into one typed Settings object
       answers.py            # what Kit says back: answers, actions, reason codes
-      placeholders.py       # stand-in for speech until M1-02; then deleted
       api/
         app.py              # builds the HTTP app and wires routes
         ask.py              # POST /ask: request checks, then speech, then the assistant
@@ -36,7 +36,8 @@ kit-1/
         recording.py        # saves every answered question to history
       tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks) and kit.py (Kit's toolbox)
       evals/                # scoring for test sets that measure Kit against the PRD
-      speech/               # (M1-02) Whisper transcription and the local voice model
+      speech/
+        whisper.py          # speech to text with faster-whisper; the model loads once at startup
       storage/              # SQLite: the only module that touches the database
         database.py         # opens data/kit.db and runs schema migrations in order
         history.py          # save, list and search, delete all
@@ -45,7 +46,8 @@ kit-1/
         frames.py           # decode a frame, fit it, build the image block
       tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
-    Dockerfile              # (stage 1, when the server first runs on the GPU host)
+      speech/fixtures/      # generated speech (Piper), never a recording of a person
+    Dockerfile              # CUDA 12 image for the Kit container (CT 102)
     data/                   # runtime data: kit.db (SQLite) and budget.json; git-ignored
   desktop/                  # Tauri app for Windows
     package.json            # scripts: typecheck, lint, format, test, build
