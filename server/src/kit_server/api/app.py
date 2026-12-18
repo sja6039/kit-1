@@ -9,6 +9,7 @@ from kit_server.api.ask import Assistant, Transcriber, ask_router
 from kit_server.api.auth import require_token
 from kit_server.api.errors import install_error_handlers
 from kit_server.api.history import HistoryReader, history_router
+from kit_server.api.speak import SpeechMaker, speak_router
 
 # Where the desktop app's pages come from: Tauri on Windows, Tauri elsewhere, and the Vite dev
 # server. Browsers send these as `Origin`; only these may call Kit from a web page. The token
@@ -28,6 +29,7 @@ def create_app(
     transcriber: Transcriber,
     assistant: Assistant,
     history: HistoryReader,
+    speaker: SpeechMaker,
 ) -> FastAPI:
     """Create the Kit HTTP app. `version` is reported by /health so deploys can be checked."""
     app = FastAPI(title="KIT-1 server", version=version)
@@ -36,7 +38,8 @@ def create_app(
         CORSMiddleware,
         allow_origins=list(APP_ORIGINS),
         allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Authorization"],
+        # Content-Type: /speak takes JSON, which makes the browser ask first (a preflight).
+        allow_headers=["Authorization", "Content-Type"],
         max_age=600,
     )
 
@@ -51,4 +54,5 @@ def create_app(
     authorized = [Depends(require_token(client_token))]
     app.include_router(ask_router(transcriber, assistant), dependencies=authorized)
     app.include_router(history_router(history), dependencies=authorized)
+    app.include_router(speak_router(speaker), dependencies=authorized)
     return app
