@@ -1,0 +1,27 @@
+# Runs the Kit server in the Kit container (CT 102) with the GPU. See docs/new-kit-host.md.
+# Start: docker compose up -d --build     Logs: docker compose logs -f kit-server
+services:
+  kit-server:
+    build: ./server
+    env_file: .env
+    environment:
+      # The volumes below, whatever .env says (it's shared with running outside Docker).
+      KIT_DATA_DIR: /data
+      KIT_MODEL_DIR: /models
+    ports:
+      - "8700:8700"
+    volumes:
+      - kit-data:/data # history (SQLite) and the budget counter
+      - kit-models:/models # Whisper weights, downloaded on first start (about 3 GB)
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  kit-data:
+  kit-models:
