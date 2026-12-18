@@ -11,8 +11,8 @@ from kit_server.api.app import create_app
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.claude import ClaudeAssistant, ClaudeConfig
 from kit_server.assistant.recording import RecordingAssistant
-from kit_server.placeholders import PlaceholderTranscriber
 from kit_server.settings import Settings
+from kit_server.speech.whisper import FasterWhisperModel, WhisperConfig, WhisperTranscriber
 from kit_server.storage.history import HistoryStore
 from kit_server.tools.kit import make_kit_toolbox
 
@@ -28,6 +28,17 @@ def run() -> None:
         logging.getLogger(__name__).warning(
             "KIT_TIMEZONE isn't set, so 'at 6 pm' means 6 pm UTC. Set it in .env."
         )
+    # Load Whisper before serving, so the first question isn't the one that waits for it.
+    transcriber = WhisperTranscriber(
+        FasterWhisperModel(
+            WhisperConfig(
+                model=settings.whisper_model,
+                device=settings.whisper_device,
+                compute_type=settings.whisper_compute_type,
+                model_dir=settings.model_dir,
+            )
+        )
+    )
     history = HistoryStore(settings.data_dir / "kit.db")
     claude = ClaudeAssistant(
         anthropic.AsyncAnthropic(
@@ -47,7 +58,7 @@ def run() -> None:
     app = create_app(
         version=version("kit-server"),
         client_token=settings.client_token,
-        transcriber=PlaceholderTranscriber(),  # Whisper in M1-02
+        transcriber=transcriber,
         assistant=assistant,
         history=history,
     )

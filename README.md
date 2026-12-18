@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-17):** building stages 1 and 2. The Kit container runs CUDA in Docker (M0-01). The server answers questions with Claude within the monthly budget, sees camera frames sent with them, finds datasheets and searches the web, flags safety risks, sets timers, and keeps a searchable history; the desktop app records with the hotkey, shows answers and history. Kit can't hear yet (speech recognition, M1-02).
+> **Status (2026-12-17):** building stages 1 and 2. Kit hears spoken questions (Whisper, M1-02) and answers them with Claude within the monthly budget, sees camera frames sent with them, finds datasheets and searches the web, flags safety risks, sets timers, and keeps a searchable history. The desktop app records with the hotkey and shows answers and history; it runs on Windows. See [Status and known gaps](#status-and-known-gaps).
 
 ## Guides
 
@@ -48,7 +48,7 @@ Full tree and the recipes for adding things: [docs/repo-layout.md](docs/repo-lay
 
 ## Run it locally
 
-The server answers typed questions with Claude, but can't hear yet (speech recognition is next, M1-02); the app shows the empty layout.
+On a machine without the GPU, set `KIT_WHISPER_MODEL=base.en` in `.env`: it hears well and transcribes in under a second on a CPU. The Kit container runs `large-v3` on the GPU through Docker; see [docs/new-kit-host.md](docs/new-kit-host.md#7-run-the-kit-server).
 
 **Server** (any machine with [uv](https://docs.astral.sh/uv/)), about 5 minutes the first time:
 
@@ -63,9 +63,11 @@ uv run --env-file ../.env kit-server   # listens on port 8700
 curl http://localhost:8700/health      # {"status":"ok","version":"0.1.0"}
 ```
 
+The first start downloads the Whisper model into `server/data/models` (about 150 MB for `base.en`, 3 GB for `large-v3`).
+
 To call `/ask`, see [Try it with curl](docs/calling-kit.md#try-it-with-curl). If the server stops with `... is not set`, the `.env` path is wrong or that value is empty.
 
-**Ask Claude a typed question** (until Kit can hear; about $0.01 to $0.03 each, counted in the monthly budget):
+**Ask Claude a typed question** (skips speech; about $0.01 to $0.05 each, counted in the monthly budget):
 
 ```sh
 cd server
@@ -100,7 +102,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 
 | Area | Homelab server | Desktop app |
 |---|---|---|
-| Push-to-talk questions | `/ask` with Claude; hearing waits on M1-02 | Hotkey, recording, answer view |
+| Push-to-talk questions | Whisper, then Claude, on `/ask` | Hotkey, recording, answer view |
 | Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | Planned |
 | Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Planned (M2-04) |
 | Live video | n/a (stays on the desktop) | Planned |
@@ -110,6 +112,8 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Planned (M2-09 desktop part) |
 | Project notebook | Planned | Planned |
 | History | Saved and searchable (`GET /history`) | History panel with search |
+
+Known gaps (2026-12-17): the server runs on the dev container until it's started in the Kit container with `docker compose` ([docs/new-kit-host.md](docs/new-kit-host.md#7-run-the-kit-server)). The datasheet link opens a Digi-Key search, not the datasheet itself. The app uses Tauri's default icon until Kit has its own.
 
 
 

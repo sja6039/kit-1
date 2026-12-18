@@ -2,7 +2,7 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03) with camera frames (M2-01), tools that open datasheets and pages, plus web search (M2-03), safety notes (M2-07) and timers (M2-09, server side). Speech recognition isn't connected until M1-02, so for now every spoken question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/history` works (M1-04); `/speak`, `/notes` and `/track` come with later tickets.
+> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), transcribes the question with Whisper (M1-02), and Claude answers (M1-03) with camera frames (M2-01), tools that open datasheets and pages, plus web search (M2-03), safety notes (M2-07) and timers (M2-09, server side). `no_speech` now means Whisper heard no words. `/history` works (M1-04); `/speak`, `/notes` and `/track` come with later tickets.
 
 ## Endpoint and auth
 

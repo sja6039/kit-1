@@ -103,3 +103,31 @@ def test_timezone_defaults_to_utc_and_accepts_iana_names() -> None:
 def test_an_unknown_timezone_is_refused_by_name() -> None:
     with pytest.raises(SettingsError, match="KIT_TIMEZONE 'Mars/Olympus'"):
         Settings.from_env(TOKEN_ONLY | {"KIT_TIMEZONE": "Mars/Olympus"})
+
+
+def test_whisper_defaults_suit_the_titan_xp() -> None:
+    settings = Settings.from_env(TOKEN_ONLY)
+    assert settings.whisper_model == "large-v3"
+    assert settings.whisper_device == "auto"
+    assert settings.whisper_compute_type == "int8"
+    assert str(settings.model_dir) == "data/models"
+
+
+def test_reads_whisper_settings() -> None:
+    settings = Settings.from_env(
+        TOKEN_ONLY
+        | {
+            "KIT_WHISPER_MODEL": "base.en",
+            "KIT_WHISPER_DEVICE": "cpu",
+            "KIT_WHISPER_COMPUTE_TYPE": "float32",
+            "KIT_MODEL_DIR": "/models",
+        }
+    )
+    assert (settings.whisper_model, settings.whisper_device) == ("base.en", "cpu")
+    assert settings.whisper_compute_type == "float32"
+    assert str(settings.model_dir) == "/models"
+
+
+def test_unknown_whisper_device_lists_the_choices() -> None:
+    with pytest.raises(SettingsError, match="KIT_WHISPER_DEVICE must be one of auto, cuda, cpu"):
+        Settings.from_env(TOKEN_ONLY | {"KIT_WHISPER_DEVICE": "gpu"})

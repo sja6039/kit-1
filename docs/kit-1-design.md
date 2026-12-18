@@ -358,6 +358,30 @@ Kit's container (CT 102) shares the host's NVIDIA driver: the host runs the full
 - Set aside: passing the GPU through to a VM (more memory overhead on a 15 GB host, and the card is tied to one guest); hand-written `lxc.cgroup2` lines (break if the `nvidia-uvm` major number changes at boot).
 - To undo: remove the `devN` lines from CT 102 and the NVIDIA files from `/etc/modules-load.d` and `/etc/udev/rules.d`.
 
+### Decision: Whisper large-v3 in int8, loaded once, with two silence checks (2026-12-17)
+
+Kit transcribes with faster-whisper (CTranslate2), English only, beam size 5, and a short prompt of words Kit hears a lot ("Kit, resistor, ESP32, ..."). On the Titan Xp it runs large-v3 in int8: Pascal has no fast float16, and int8 is close to float32 accuracy at a quarter of the memory. The model loads when the server starts, so no question waits for it.
+
+Silence gets two checks, because Whisper invents words like "Thank you." in near-silence: Silero voice detection drops the quiet around the question first, then segments Whisper itself marks as probably silent *and* low-confidence are dropped. Either check alone would throw away quiet real speech.
+
+- Trade-off: large-v3 holds about 2 GB of GPU memory all the time, and the first start downloads 3 GB.
+- Set aside: openai-whisper (PyTorch; slower and needs more memory), distil-whisper (English-only and faster, but less accurate on part numbers; worth measuring in M1-06), float16 (no fast path on Pascal).
+- To undo: `KIT_WHISPER_MODEL` and `KIT_WHISPER_COMPUTE_TYPE` in `.env`; no code change.
+
+### Decision: generated speech for tests, from Piper (2026-12-17)
+
+The speech tests use a question synthesized with Piper's `en_US-ljspeech-high` voice (trained on the public-domain LJ Speech dataset). No recording of a person goes in Git (rule 2), and a synthetic voice is a fair stand-in for "a test clip transcribes correctly". The real-model tests are opt-in (`KIT_TEST_WHISPER_MODEL`), so CI never downloads a model.
+
+- Trade-off: a clean synthetic voice is easier than Sam with a headset in a noisy room; M1-06's 20 real questions are the real measure.
+
+### Decision: the server runs in Docker Compose in the Kit container (2026-12-17)
+
+One `compose.yaml` at the repo root builds the server from a CUDA 12 image and gives it the GPU and two volumes: `kit-data` (history and the budget counter) and `kit-models` (Whisper weights). It restarts on its own after a reboot. Updating is `git pull` and `docker compose up -d --build`.
+
+- Trade-off: the image is large (about 6 GB with CUDA and cuDNN).
+- Set aside: running from a uv environment directly in CT 102 (CUDA libraries would then be installed by hand on the container).
+- To undo: run `uv run --env-file ../.env kit-server` in `server/` with CUDA 12 and cuDNN 9 installed.
+
 ## Gotchas
 
 - **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it. `nvidia-smi` showing "CUDA Version: 13.0" is the driver's ceiling, not a reason to use CUDA 13.
