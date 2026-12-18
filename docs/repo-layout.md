@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-17):** server has `/ask` with Claude, history, camera-frame fitting (M2-01), the first tools (M2-03) and safety notes (M2-07); desktop records with the hotkey and shows answers and history (M1-05).
+> **Status (2026-12-17):** server has `/ask` with Claude, history, camera-frame fitting (M2-01), the first tools (M2-03), safety notes (M2-07) and timers (M2-09); desktop records with the hotkey and shows answers and history (M1-05).
 
 ## Tree
 

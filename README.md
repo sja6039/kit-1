@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-17):** building stages 1 and 2. The Kit container runs CUDA in Docker (M0-01). The server answers questions with Claude within the monthly budget, sees camera frames sent with them, finds datasheets and searches the web, flags safety risks, and keeps a searchable history; the desktop app records with the hotkey, shows answers and history. Kit can't hear yet (speech recognition, M1-02).
+> **Status (2026-12-17):** building stages 1 and 2. The Kit container runs CUDA in Docker (M0-01). The server answers questions with Claude within the monthly budget, sees camera frames sent with them, finds datasheets and searches the web, flags safety risks, sets timers, and keeps a searchable history; the desktop app records with the hotkey, shows answers and history. Kit can't hear yet (speech recognition, M1-02).
 
 ## Guides
 
@@ -107,7 +107,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
 | Spoken replies | Planned | Planned |
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | Planned (M2-08) |
-| Timers and reminders | Planned | Planned |
+| Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Planned (M2-09 desktop part) |
 | Project notebook | Planned | Planned |
 | History | Saved and searchable (`GET /history`) | History panel with search |
 

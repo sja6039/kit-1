@@ -30,7 +30,11 @@ async def main(question: str) -> int:
             timeout=CLAUDE_TIMEOUT,
             max_retries=CLAUDE_MAX_RETRIES,
         ),
-        ClaudeConfig(model=settings.claude_model, effort=settings.claude_effort),
+        ClaudeConfig(
+            model=settings.claude_model,
+            effort=settings.claude_effort,
+            timezone=settings.timezone,
+        ),
         ledger,
         make_kit_toolbox(),
     )

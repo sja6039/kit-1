@@ -24,6 +24,10 @@ CLAUDE_MAX_RETRIES = 1
 def run() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = Settings.from_env(os.environ)
+    if "KIT_TIMEZONE" not in os.environ:
+        logging.getLogger(__name__).warning(
+            "KIT_TIMEZONE isn't set, so 'at 6 pm' means 6 pm UTC. Set it in .env."
+        )
     history = HistoryStore(settings.data_dir / "kit.db")
     claude = ClaudeAssistant(
         anthropic.AsyncAnthropic(
@@ -31,7 +35,11 @@ def run() -> None:
             timeout=CLAUDE_TIMEOUT,
             max_retries=CLAUDE_MAX_RETRIES,
         ),
-        ClaudeConfig(model=settings.claude_model, effort=settings.claude_effort),
+        ClaudeConfig(
+            model=settings.claude_model,
+            effort=settings.claude_effort,
+            timezone=settings.timezone,
+        ),
         BudgetLedger(settings.data_dir / "budget.json", settings.monthly_budget_usd),
         make_kit_toolbox(),
     )

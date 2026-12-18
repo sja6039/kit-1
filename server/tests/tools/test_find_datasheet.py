@@ -2,6 +2,7 @@ import pytest
 
 from kit_server.tools.base import ToolInputError
 from kit_server.tools.find_datasheet import make_find_datasheet
+from tests.tools.situation import SITUATION
 
 
 @pytest.mark.parametrize(
@@ -15,7 +16,7 @@ from kit_server.tools.find_datasheet import make_find_datasheet
     ],
 )
 def test_opens_the_listing_for_the_part(part: str, query: str) -> None:
-    result = make_find_datasheet().run({"part_number": part})
+    result = make_find_datasheet().run({"part_number": part}, SITUATION)
 
     action = result.actions[0].model_dump()
     assert action["url"] == f"https://www.digikey.com/en/products/result?keywords={query}"
@@ -26,4 +27,4 @@ def test_opens_the_listing_for_the_part(part: str, query: str) -> None:
 @pytest.mark.parametrize("part", ["", "x", "555 timer chip", "LM 7805", "NE555?<script>", "-ABC"])
 def test_refuses_what_isnt_a_part_number(part: str) -> None:
     with pytest.raises(ToolInputError):
-        make_find_datasheet().run({"part_number": part})
+        make_find_datasheet().run({"part_number": part}, SITUATION)

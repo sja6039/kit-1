@@ -2,11 +2,13 @@ import pytest
 
 from kit_server.tools.base import Toolbox, ToolInputError, safe_https_url
 from kit_server.tools.open_tab import make_open_tab
+from tests.tools.situation import SITUATION
 
 
 def test_opens_an_https_page_with_its_title() -> None:
     result = make_open_tab().run(
-        {"url": "https://www.ti.com/lit/ds/symlink/ne555.pdf", "title": "NE555 datasheet"}
+        {"url": "https://www.ti.com/lit/ds/symlink/ne555.pdf", "title": "NE555 datasheet"},
+        SITUATION,
     )
 
     assert not result.is_error
@@ -20,7 +22,7 @@ def test_opens_an_https_page_with_its_title() -> None:
 
 
 def test_a_missing_title_becomes_the_host() -> None:
-    result = make_open_tab().run({"url": "https://learn.adafruit.com/x", "title": " "})
+    result = make_open_tab().run({"url": "https://learn.adafruit.com/x", "title": " "}, SITUATION)
 
     assert result.actions[0].model_dump()["title"] == "learn.adafruit.com"
 
@@ -46,7 +48,9 @@ def test_refuses_anything_but_a_plain_https_url(url: str, why: str) -> None:
 
 
 def test_refusals_reach_claude_as_errors_without_actions() -> None:
-    result = Toolbox(tools=[make_open_tab()]).run("open_tab", {"url": "ftp://x", "title": "x"})
+    result = Toolbox(tools=[make_open_tab()]).run(
+        "open_tab", {"url": "ftp://x", "title": "x"}, SITUATION
+    )
 
     assert result.is_error
     assert result.actions == ()

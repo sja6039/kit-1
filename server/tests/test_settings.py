@@ -90,3 +90,16 @@ def test_unknown_effort_lists_the_choices() -> None:
 def test_bad_budget_is_refused(raw: str) -> None:
     with pytest.raises(SettingsError, match="KIT_MONTHLY_BUDGET_USD"):
         Settings.from_env({**TOKEN_ONLY, "KIT_MONTHLY_BUDGET_USD": raw})
+
+
+def test_timezone_defaults_to_utc_and_accepts_iana_names() -> None:
+    assert Settings.from_env(TOKEN_ONLY).timezone.key == "UTC"
+    assert (
+        Settings.from_env(TOKEN_ONLY | {"KIT_TIMEZONE": "America/Chicago"}).timezone.key
+        == "America/Chicago"
+    )
+
+
+def test_an_unknown_timezone_is_refused_by_name() -> None:
+    with pytest.raises(SettingsError, match="KIT_TIMEZONE 'Mars/Olympus'"):
+        Settings.from_env(TOKEN_ONLY | {"KIT_TIMEZONE": "Mars/Olympus"})

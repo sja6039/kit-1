@@ -8,6 +8,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 # 8700: an unprivileged port nothing else on the homelab uses; documented in docs/calling-kit.md.
 DEFAULT_PORT = 8700
@@ -30,6 +31,9 @@ DEFAULT_CLAUDE_EFFORT = "low"
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_MONTHLY_BUDGET_USD = 20.0
 
+# Times Sam says ("at 6 pm") are in this zone. UTC until KIT_TIMEZONE is set; main warns.
+DEFAULT_TIMEZONE = "UTC"
+
 # Relative to where the server starts (server/ locally, /app in Docker). Git-ignored.
 DEFAULT_DATA_DIR = "data"
 
@@ -48,6 +52,7 @@ class Settings:
     claude_effort: str
     monthly_budget_usd: float
     data_dir: Path
+    timezone: ZoneInfo
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -61,6 +66,7 @@ class Settings:
             claude_effort=_parse_effort(env.get("KIT_CLAUDE_EFFORT", "")),
             monthly_budget_usd=_parse_budget(env.get("KIT_MONTHLY_BUDGET_USD", "")),
             data_dir=Path(env.get("KIT_DATA_DIR", "").strip() or DEFAULT_DATA_DIR),
+            timezone=_parse_timezone(env.get("KIT_TIMEZONE", "")),
         )
 
     def __repr__(self) -> str:
@@ -69,7 +75,8 @@ class Settings:
             f"Settings(host={self.host!r}, port={self.port}, client_token=<hidden>, "
             f"anthropic_api_key=<hidden>, claude_model={self.claude_model!r}, "
             f"claude_effort={self.claude_effort!r}, "
-            f"monthly_budget_usd={self.monthly_budget_usd}, data_dir={str(self.data_dir)!r})"
+            f"monthly_budget_usd={self.monthly_budget_usd}, data_dir={str(self.data_dir)!r}, "
+            f"timezone={self.timezone.key!r})"
         )
 
 
@@ -126,3 +133,14 @@ def _parse_port(raw: str) -> int:
     if not 1 <= port <= 65535:
         raise SettingsError(f"KIT_PORT must be between 1 and 65535, got {port}.")
     return port
+
+
+def _parse_timezone(raw: str) -> ZoneInfo:
+    name = raw.strip() or DEFAULT_TIMEZONE
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as error:
+        raise SettingsError(
+            f"KIT_TIMEZONE {name!r} isn't a time zone. Use a name like America/Chicago "
+            "or Europe/London."
+        ) from error
