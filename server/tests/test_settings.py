@@ -128,6 +128,14 @@ def test_reads_whisper_settings() -> None:
     assert str(settings.model_dir) == "/models"
 
 
+def test_voice_defaults_to_lessac_and_can_be_changed() -> None:
+    assert Settings.from_env(TOKEN_ONLY).voice == "en_US-lessac-medium"
+    assert (
+        Settings.from_env(TOKEN_ONLY | {"KIT_VOICE": "en_US-amy-medium"}).voice
+        == "en_US-amy-medium"
+    )
+
+
 def test_unknown_whisper_device_lists_the_choices() -> None:
     with pytest.raises(SettingsError, match="KIT_WHISPER_DEVICE must be one of auto, cuda, cpu"):
         Settings.from_env(TOKEN_ONLY | {"KIT_WHISPER_DEVICE": "gpu"})
