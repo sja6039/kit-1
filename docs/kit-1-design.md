@@ -38,7 +38,7 @@ sequenceDiagram
 
 | Area | Choice |
 |---|---|
-| Server language | Python 3.12, managed with `uv` |
+| Server language | Python 3.13 (3.12 to 3.14 supported), managed with `uv` |
 | Server HTTP | FastAPI + Uvicorn |
 | Claude | Official `anthropic` Python SDK, model `claude-opus-5-5` |
 | Speech to text | `faster-whisper` on CUDA 12 |
@@ -397,6 +397,7 @@ One `compose.yaml` at the repo root builds the server from a CUDA 12 image and g
 
 ## Gotchas
 
+- **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
 - **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it. `nvidia-smi` showing "CUDA Version: 13.0" is the driver's ceiling, not a reason to use CUDA 13.
 - **Driver installers:** the host gets the full install (`--dkms --kernel-module-type=proprietary`); `--no-kernel-modules` is only ever run inside the container.
 - **Camera placement matters more than resolution:** overhead, looking straight down, with even light. An angled monitor webcam can't read resistor bands.

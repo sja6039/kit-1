@@ -26,12 +26,16 @@ def connect(path: Path) -> sqlite3.Connection:
     """Open the database, creating it and running any pending migrations."""
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10)
-    # WAL lets reads continue while a write happens; foreign keys are off by default in SQLite.
-    connection.execute("PRAGMA journal_mode = WAL")
-    connection.execute("PRAGMA foreign_keys = ON")
-    # Overwrite deleted text with zeros, so "delete" means gone from the file, not just hidden.
-    connection.execute("PRAGMA secure_delete = ON")
-    _migrate(connection)
+    try:
+        # WAL lets reads continue while a write happens; foreign keys are off by default.
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.execute("PRAGMA foreign_keys = ON")
+        # Overwrite deleted text with zeros, so "delete" means gone from the file, not hidden.
+        connection.execute("PRAGMA secure_delete = ON")
+        _migrate(connection)
+    except BaseException:
+        connection.close()  # don't leave a half-opened database behind (e.g. a failed migration)
+        raise
     return connection
 
 

@@ -3,7 +3,7 @@ name = "kit-server"
 version = "0.1.0"
 description = "KIT-1 server: speech, Claude and tools for the desk assistant. Runs on the homelab."
 license = "MIT"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "anthropic>=2.22.0",
     "fastapi>=0.168.1",
