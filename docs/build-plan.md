@@ -2,7 +2,9 @@
 
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
-> **Status (2026-12-18):** stages 0 and 1 done apart from M1-06 (measure). Stage 2: M2-01, M2-03, M2-07 and M2-09 (server side) done; M2-02, M2-04, M2-05 and M2-06 in review.
+
+> **Status (2026-12-18):** stages 0 and 1 done apart from M1-06 (measure). Stage 2: M2-01, M2-03, M2-07 and M2-09 (server side) done; M2-02 and M2-04 in review.
+
 
 ## Stage 0: Setup
 

@@ -12,7 +12,7 @@ services:
       - "8700:8700"
     volumes:
       - kit-data:/data # history (SQLite) and the budget counter
-      - kit-models:/models # Whisper weights, downloaded on first start (about 3 GB)
+      - kit-models:/models # Whisper weights and the Piper voice, downloaded on first start (about 3 GB)
     restart: unless-stopped
     deploy:
       resources:

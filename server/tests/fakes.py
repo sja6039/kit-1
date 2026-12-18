@@ -15,6 +15,17 @@ TINY_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 16
 TINY_PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 
 
+class FakeSpeaker:
+    """Says nothing, quickly: a tiny valid WAV, and remembers what it was asked to say."""
+
+    def __init__(self) -> None:
+        self.said: list[str] = []
+
+    def speak(self, text: str) -> bytes:
+        self.said.append(text)
+        return make_wav(seconds=0.1)
+
+
 def make_wav(
     seconds: float = 1.0, *, rate: int = 16_000, channels: int = 1, sample_width: int = 2
 ) -> bytes:
