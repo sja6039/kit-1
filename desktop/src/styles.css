@@ -358,3 +358,10 @@ body {
 .source:focus-visible {
   color: var(--color-text);
 }
+
+/* --- Voice (M2-06) --------------------------------------------------------------------- */
+
+.button.muted-on {
+  color: var(--color-text-muted);
+  border-style: dashed;
+}

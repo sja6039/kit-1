@@ -159,3 +159,40 @@ describe("health", () => {
     expect(new Headers(calls[0]?.init.headers).has("authorization")).toBe(false);
   });
 });
+
+describe("speak", () => {
+  it("posts the text as JSON with the token and returns the WAV bytes", async () => {
+    const { fetch, calls } = fakeFetch(
+      () =>
+        new Response(new Uint8Array([82, 73, 70, 70]), {
+          headers: { "content-type": "audio/wav" },
+        }),
+    );
+    const wav = await createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).speak(
+      "Hello.",
+    );
+
+    expect(new Uint8Array(wav)).toEqual(new Uint8Array([82, 73, 70, 70]));
+    expect(calls[0].url).toBe("http://kit/speak");
+    expect(calls[0].init.method).toBe("POST");
+    expect(calls[0].init.body).toBe(JSON.stringify({ text: "Hello." }));
+    expect(new Headers(calls[0].init.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(new Headers(calls[0].init.headers).get("Content-Type")).toBe("application/json");
+  });
+
+  it("stops when cancelled", async () => {
+    const fetch: typeof globalThis.fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("aborted", "AbortError"));
+        });
+      });
+    const cancel = new AbortController();
+    const speaking = createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).speak(
+      "Hi.",
+      cancel.signal,
+    );
+    cancel.abort();
+    await expect(speaking).rejects.toMatchObject({ code: "cancelled" });
+  });
+});
