@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { HistoryPage, KitClient } from "../api/client";
+import { unusedClient } from "../testing/unusedClient";
 import { HistoryPanel } from "./HistoryPanel";
 
 afterEach(cleanup);
@@ -10,10 +11,7 @@ afterEach(cleanup);
 function fakeClient(pages: Record<string, HistoryPage>) {
   const asked: { q?: string; before?: number | null }[] = [];
   const client: KitClient = {
-    health: () => Promise.resolve({ status: "ok", version: "0" }),
-    ask: () => Promise.reject(new Error("not used")),
-    deleteHistory: () => Promise.resolve(),
-    speak: () => Promise.reject(new Error("not used")),
+    ...unusedClient,
     history: (options = {}) => {
       asked.push(options);
       const key = `${options.q ?? ""}|${String(options.before ?? "")}`;
