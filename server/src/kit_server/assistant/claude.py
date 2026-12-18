@@ -18,7 +18,15 @@ from anthropic.types.beta import (
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
-from kit_server.answers import Action, Answered, NotAnswered, OpenTabAction, Reason, Source
+from kit_server.answers import (
+    Action,
+    Answered,
+    NotAnswered,
+    OpenTabAction,
+    Reason,
+    SafetyAction,
+    Source,
+)
 from kit_server.api.ask import Question
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.pricing import cost_usd
@@ -38,8 +46,12 @@ MAX_TOKENS = 8_000
 # A guard against a runaway loop; no real question needs this many turns.
 MAX_TURNS = 8
 
-# Tabs one answer may open; more would bury the camera view.
-MAX_TABS_PER_ANSWER = 2
+# How many of each action one answer may carry: more tabs would bury the camera view, and
+# one safety note is heard; several get tuned out.
+ACTION_LIMITS: dict[type, tuple[int, str]] = {
+    OpenTabAction: (2, "tabs"),
+    SafetyAction: (1, "safety notes"),
+}
 
 
 @dataclass(frozen=True)
@@ -159,14 +171,7 @@ class ClaudeAssistant:
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            outcome = self._toolbox.run(block.name, block.input)
-            tabs = sum(isinstance(action, OpenTabAction) for action in actions)
-            new_tabs = sum(isinstance(action, OpenTabAction) for action in outcome.actions)
-            if tabs + new_tabs > MAX_TABS_PER_ANSWER:
-                outcome = ToolResult(
-                    f"Not opened: {MAX_TABS_PER_ANSWER} tabs is the limit for one answer.",
-                    is_error=True,
-                )
+            outcome = _within_limits(self._toolbox.run(block.name, block.input), actions)
             actions.extend(outcome.actions)
             result: BetaToolResultBlockParam = {
                 "type": "tool_result",
@@ -177,6 +182,17 @@ class ClaudeAssistant:
                 result["is_error"] = True
             results.append(result)
         return results
+
+
+def _within_limits(outcome: ToolResult, actions: list[Action]) -> ToolResult:
+    for kind, (limit, plural) in ACTION_LIMITS.items():
+        had = sum(isinstance(action, kind) for action in actions)
+        adding = sum(isinstance(action, kind) for action in outcome.actions)
+        if adding and had + adding > limit:
+            return ToolResult(
+                f"Not done: {limit} {plural} is the limit for one answer.", is_error=True
+            )
+    return outcome
 
 
 def _sources(response: BetaMessage) -> list[Source]:

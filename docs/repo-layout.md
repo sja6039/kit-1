@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-17):** server has `/ask` with Claude, history, camera-frame fitting (M2-01) and the first tools (M2-03); desktop records with the hotkey and shows answers and history (M1-05).
+> **Status (2026-12-17):** server has `/ask` with Claude, history, camera-frame fitting (M2-01), the first tools (M2-03) and safety notes (M2-07); desktop records with the hotkey and shows answers and history (M1-05).
 
 ## Tree
 
@@ -15,6 +15,7 @@ kit-1/
   server/                   # Python server, runs on the homelab
     pyproject.toml          # dependencies and tool settings (ruff, pyright, pytest)
     uv.lock                 # exact dependency versions
+    evals/                  # test sets (made-up questions; never real history or photos)
     src/kit_server/
       main.py               # wiring only: settings, tool registry, HTTP app
       settings.py           # reads .env into one typed Settings object
@@ -33,7 +34,8 @@ kit-1/
         pricing.py          # dollars from token usage, per model
         budget.py           # this month's spend, kept in data/budget.json
         recording.py        # saves every answered question to history
-      tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks)
+      tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks) and kit.py (Kit's toolbox)
+      evals/                # scoring for test sets that measure Kit against the PRD
       speech/               # (M1-02) Whisper transcription and the local voice model
       storage/              # SQLite: the only module that touches the database
         database.py         # opens data/kit.db and runs schema migrations in order
@@ -62,7 +64,7 @@ kit-1/
       tauri.conf.json       # window, security policy (CSP), bundle
       capabilities/         # what the web app may ask Rust to do; core only for now
   docs/                     # one doc per job (see README Guides)
-  scripts/                  # small scripts CI and setup run
+  scripts/                  # typed questions and test-set runs (call Claude; cost money)
     ask_claude.py           # ask Claude a typed question through the server's code
   .github/
     pull_request_template.md

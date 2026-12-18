@@ -21,6 +21,7 @@ from kit_server.assistant.claude import (
 from kit_server.assistant.prompt import SYSTEM_PROMPT
 from kit_server.tools.base import Toolbox
 from kit_server.tools.find_datasheet import make_find_datasheet
+from kit_server.tools.flag_safety import make_flag_safety
 from kit_server.tools.open_tab import make_open_tab
 from tests.assistant.fake_claude import FakeClaude, message
 
@@ -239,7 +240,10 @@ async def test_an_undecodable_frame_is_image_unreadable_without_calling_claude(
     assert await ledger.spent_usd() == 0
 
 
-KIT_TOOLS = Toolbox(tools=[make_find_datasheet(), make_open_tab()], web_searches_per_question=2)
+KIT_TOOLS = Toolbox(
+    tools=[make_flag_safety(), make_find_datasheet(), make_open_tab()],
+    web_searches_per_question=2,
+)
 
 
 def tool_call(
@@ -255,9 +259,9 @@ async def test_sends_kit_tools_and_capped_direct_web_search(tmp_path: Path) -> N
     await assistant.ask(QUESTION)
 
     tools = fake.bodies[0]["tools"]
-    assert [t["name"] for t in tools] == ["find_datasheet", "open_tab", "web_search"]
-    assert all(t["strict"] for t in tools[:2])
-    assert tools[2] == {
+    assert [t["name"] for t in tools] == ["flag_safety", "find_datasheet", "open_tab", "web_search"]
+    assert all(t["strict"] for t in tools[:3])
+    assert tools[3] == {
         "type": "web_search_20260318",
         "name": "web_search",
         "max_uses": 2,
@@ -383,3 +387,28 @@ async def test_web_search_citations_become_https_sources_and_searches_are_charge
     ]
     assert result.cost_usd == pytest.approx(0.008 + 0.02)
     assert await ledger.spent_usd() == pytest.approx(0.028)
+
+
+async def test_a_safety_note_comes_back_and_only_one_per_answer(tmp_path: Path) -> None:
+    calls = [
+        tool_call("flag_safety", {"message": "Unplug it first."}, "toolu_1"),
+        tool_call("flag_safety", {"message": "Wear glasses."}, "toolu_2"),
+    ]
+    fake = FakeClaude(
+        message(None, stop_reason="tool_use", content=calls), message("The fuse is by the inlet.")
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert [a.model_dump() for a in result.actions] == [
+        {"type": "safety", "message": "Unplug it first."}
+    ]
+    results = fake.bodies[1]["messages"][2]["content"]
+    assert [r.get("is_error", False) for r in results] == [False, True]
+
+
+def test_the_prompt_names_the_safety_tool_and_warns_against_false_alarms() -> None:
+    assert "flag_safety" in SYSTEM_PROMPT
+    assert "false alarm" in SYSTEM_PROMPT.lower()

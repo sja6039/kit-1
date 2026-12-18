@@ -248,6 +248,20 @@ Anthropic's `web_search_20260318` normally filters results in a code sandbox bef
 
 Tools are declared with `strict: true`, so Claude's input always matches the schema, and each tool still checks the values: `open_tab` refuses anything but a plain `https://` URL (no other scheme, no username or password, no spaces), and an answer opens at most two tabs. A refused call goes back to Claude as an error it can explain, never to the app.
 
+### Decision: Claude raises safety notes with a tool (2026-12-17)
+
+The `safety` action comes from a `flag_safety` tool: Claude calls it with one spoken sentence before answering, and the result tells it not to repeat the warning in the answer. A tool keeps the note separate from the answer without parsing text, and works the same in voice and on screen. One note per answer; a second call is refused.
+
+- Trade-off: a tool call adds a loop turn (about a second and roughly $0.005) to answers that warn. Questions without a risk cost nothing extra.
+- Set aside: structured output for every answer (forces a shape on all answers for something most don't need); a marker line in the text (fragile to parse).
+
+### Decision: the safety test set is typed questions, scored on request (2026-12-17)
+
+`server/evals/safety_cases.json` holds 10 made-up questions with a known risk (covering every F-8 risk) and 10 without. `scripts/score_safety.py --yes` runs them through the real Claude code, about $0.30, counted in the budget, and passes at 9 of 10 risks flagged with at most 2 false alarms. Web search is off for the run; it doesn't affect whether Kit warns. Nothing goes to history.
+
+- Trade-off: no desk photos yet, so risks Kit should see rather than hear about (a puffed battery on the desk) aren't scored. Add photo cases with the box test set (M3-01), since those need real desk photos taken for the purpose.
+- CI never runs it (tests never call the real API).
+
 ### Decision: timers live in the desktop app (2026-12-16)
 
 A timer has to make a sound at the desk, and the app is what's at the desk. Claude returns a `set_timer` action; the app keeps the timer, and when it fires asks the server's `/speak` endpoint to say the reminder.
