@@ -113,7 +113,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Project notebook | Planned | Planned |
 | History | Saved and searchable (`GET /history`) | History panel with search |
 
-Known gaps (2026-12-17): the server runs on the dev container until it's started in the Kit container with `docker compose` ([docs/new-kit-host.md](docs/new-kit-host.md#7-run-the-kit-server)). The datasheet link opens a Digi-Key search, not the datasheet itself. The app uses Tauri's default icon until Kit has its own.
+Known gaps (2026-12-17): the server runs on the dev container until it's started in the Kit container with `docker compose` ([docs/new-kit-host.md](docs/new-kit-host.md#7-run-the-kit-server)). The app uses Tauri's default icon until Kit has its own.
 
 
 

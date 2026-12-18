@@ -1,8 +1,9 @@
-"""find_datasheet: open the datasheet listing for a part number (PRD F-3).
+"""find_datasheet: open a parts search for a part number (PRD F-3).
 
 Free and instant: it opens Digi-Key's search for the part, whose product pages link the
-manufacturer's datasheet. Claude uses web search (which costs money) only when this isn't
-enough. See the Decision in docs/kit-1-design.md.
+manufacturer's datasheet. It's the fallback when web search finds no datasheet from the maker,
+and what Kit opens when Sam wants to see or buy parts. It lists parts; it isn't the datasheet,
+and the result tells Claude to say so. See the Decisions in docs/kit-1-design.md.
 """
 
 import re
@@ -29,18 +30,21 @@ def make_find_datasheet() -> Tool:
             )
         url = SEARCH_URL.format(quote(part, safe=""))
         return ToolResult(
-            f"Opened Digi-Key's listing for {part}; each product there links its datasheet. "
-            "Tell Sam it's open beside the camera view.",
-            actions=(OpenTabAction(url=url, title=f"{part} datasheet"),),
+            f"Opened a Digi-Key parts search for {part} beside the camera view. It lists "
+            "matching parts, not the datasheet itself: tell Sam you opened a parts search and "
+            "that each part's page links its datasheet. Don't call it the datasheet.",
+            actions=(OpenTabAction(url=url, title=f"{part} parts search"),),
         )
 
     return Tool(
         name="find_datasheet",
         description=(
-            "Open the datasheet listing for an electronic part, by part number, in a tab beside "
-            "Sam's camera view. Free and instant; prefer it to web search for datasheets. Use "
-            "the marking as printed on the part (for example NE555P, LM7805, ATMEGA328P-PU). If "
-            "the marking is unclear, say what you can read instead of guessing."
+            "Open a parts search (Digi-Key) for an electronic part, by part number, in a tab "
+            "beside Sam's camera view. Free. It lists matching parts, each linking its "
+            "datasheet; it is not the datasheet itself. Use it when Sam wants to see or buy the "
+            "part, or when web search finds no datasheet from the part's maker. Use the marking "
+            "as printed on the part (for example NE555P, LM7805, ATMEGA328P-PU). If the marking "
+            "is unclear, say what you can read instead of guessing."
         ),
         input_schema={
             "type": "object",
