@@ -35,7 +35,7 @@ kit-1/
         pricing.py          # dollars from token usage, per model
         budget.py           # this month's spend, kept in data/budget.json
         recording.py        # saves every answered question to history
-      tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks) and kit.py (Kit's toolbox)
+      tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks, the question's Situation) and kit.py (Kit's toolbox); highlight.py boxes parts
       evals/                # scoring for test sets that measure Kit against the PRD
       speech/
         whisper.py          # speech to text with faster-whisper; the model loads once at startup
