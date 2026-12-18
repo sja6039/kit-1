@@ -73,11 +73,20 @@ Action = Annotated[
 ]
 
 
+class Source(BaseModel):
+    """A web page the answer drew on, from Claude's web search citations."""
+
+    url: Annotated[str, AfterValidator(_https_only)]
+    title: str
+
+
 class Answered(BaseModel):
     answered: Literal[True] = True
     transcript: str
     text: str
     actions: list[Action] = []
+    # Pages a web search answer cites; the app shows them with the answer.
+    sources: list[Source] = []
     cost_usd: float = Field(ge=0)
 
 

@@ -2,7 +2,7 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-16):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03). Speech recognition isn't connected until M1-02, so for now every question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/history` works (M1-04); `/speak`, `/notes` and `/track` come with later tickets.
+> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03) with camera frames (M2-01) and tools that open datasheets and pages, plus web search (M2-03). Speech recognition isn't connected until M1-02, so for now every spoken question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/history` works (M1-04); `/speak`, `/notes` and `/track` come with later tickets.
 
 ## Endpoint and auth
 
@@ -38,11 +38,14 @@ Always JSON with status 200 when the request was understood, whether or not Kit 
   "actions": [
     {"type": "highlight", "boxes": [{"label": "10 kΩ", "x": 412, "y": 188, "w": 96, "h": 40}]}
   ],
+  "sources": [],
   "cost_usd": 0.043
 }
 ```
 
-`cost_usd` is what this question cost in Claude API use, in US dollars, including any tool turns and any refusal fallback to another model. It's already added to the month's total.
+`cost_usd` is what this question cost in Claude API use, in US dollars, including any tool turns, web searches ($0.01 each) and any refusal fallback to another model. It's already added to the month's total.
+
+`sources` lists the pages an answer drew on when Claude searched the web: `{url, title}`, always `https://`, each once, in the order cited. It's empty when Claude didn't search. Anthropic's terms ask that answers built on search results show their sources, so the app shows these with the answer (M2-04).
 
 **Not answered:**
 
@@ -61,7 +64,7 @@ The app carries these out in order. Box coordinates are pixels on the frame the 
 | `type` | Fields | What the app does |
 |---|---|---|
 | `highlight` | `boxes`: list of `{label, x, y, w, h}` | Draws labeled boxes on the live video; with `/track` open, they follow the parts |
-| `open_tab` | `url` (always `https://`), `title` | Opens the page in a new tab in the side panel |
+| `open_tab` | `url` (always `https://`), `title` | Opens the page in a new tab in the side panel. At most two per answer. |
 | `safety` | `message` | Shows a safety callout above the answer and speaks it first |
 | `set_timer` | `id`, `label`, `fire_at` (UTC time) | Starts a timer; when it fires, shows `label` and speaks it through `/speak` |
 | `cancel_timer` | `id` | Stops that timer |

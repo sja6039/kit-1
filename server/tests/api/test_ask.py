@@ -118,6 +118,7 @@ def test_answer_passes_through_with_its_actions() -> None:
                 "boxes": [{"label": "10 kΩ", "x": 412, "y": 188, "w": 96, "h": 40}],
             }
         ],
+        "sources": [],
         "cost_usd": 0.043,
     }
 

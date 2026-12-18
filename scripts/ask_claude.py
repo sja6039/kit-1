@@ -18,6 +18,7 @@ from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.claude import ClaudeAssistant, ClaudeConfig
 from kit_server.main import CLAUDE_MAX_RETRIES, CLAUDE_TIMEOUT
 from kit_server.settings import Settings
+from kit_server.tools.kit import make_kit_toolbox
 
 
 async def main(question: str) -> int:
@@ -31,12 +32,17 @@ async def main(question: str) -> int:
         ),
         ClaudeConfig(model=settings.claude_model, effort=settings.claude_effort),
         ledger,
+        make_kit_toolbox(),
     )
     result = await assistant.ask(
         Question(transcript=question, session_id="script", image=None, image_kind=None, timers=[])
     )
     if isinstance(result, Answered):
         print(result.text)
+        for action in result.actions:
+            print(f"  action: {action.model_dump_json()}")
+        for source in result.sources:
+            print(f"  source: {source.title} <{source.url}>")
         print(f"\n(cost ${result.cost_usd:.4f})")
     else:
         print(f"Not answered: {result.reason}: {result.message}")

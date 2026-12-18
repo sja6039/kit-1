@@ -19,6 +19,9 @@ from kit_server.assistant.claude import (
     ClaudeConfig,
 )
 from kit_server.assistant.prompt import SYSTEM_PROMPT
+from kit_server.tools.base import Toolbox
+from kit_server.tools.find_datasheet import make_find_datasheet
+from kit_server.tools.open_tab import make_open_tab
 from tests.assistant.fake_claude import FakeClaude, message
 
 QUESTION = Question(
@@ -36,10 +39,14 @@ def make(
     *,
     cap: float = 20.0,
     transport: httpx2.AsyncBaseTransport | None = None,
+    toolbox: Toolbox | None = None,
 ) -> tuple[ClaudeAssistant, BudgetLedger]:
     ledger = BudgetLedger(tmp_path / "budget.json", cap, clock=december)
     assistant = ClaudeAssistant(
-        fake.client(transport), ClaudeConfig(model="claude-opus-5-5", effort="low"), ledger
+        fake.client(transport),
+        ClaudeConfig(model="claude-opus-5-5", effort="low"),
+        ledger,
+        toolbox,
     )
     return assistant, ledger
 
@@ -230,3 +237,149 @@ async def test_an_undecodable_frame_is_image_unreadable_without_calling_claude(
     assert result.reason == Reason.IMAGE_UNREADABLE
     assert fake.requests == []
     assert await ledger.spent_usd() == 0
+
+
+KIT_TOOLS = Toolbox(tools=[make_find_datasheet(), make_open_tab()], web_searches_per_question=2)
+
+
+def tool_call(
+    name: str, tool_input: dict[str, object], call_id: str = "toolu_1"
+) -> dict[str, object]:
+    return {"type": "tool_use", "id": call_id, "name": name, "input": tool_input}
+
+
+async def test_sends_kit_tools_and_capped_direct_web_search(tmp_path: Path) -> None:
+    fake = FakeClaude(message())
+    assistant, _ = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    await assistant.ask(QUESTION)
+
+    tools = fake.bodies[0]["tools"]
+    assert [t["name"] for t in tools] == ["find_datasheet", "open_tab", "web_search"]
+    assert all(t["strict"] for t in tools[:2])
+    assert tools[2] == {
+        "type": "web_search_20260318",
+        "name": "web_search",
+        "max_uses": 2,
+        "allowed_callers": ["direct"],
+    }
+
+
+async def test_no_web_search_when_turned_off(tmp_path: Path) -> None:
+    fake = FakeClaude(message())
+    assistant, _ = make(fake, tmp_path, toolbox=Toolbox(tools=[make_open_tab()]))
+
+    await assistant.ask(QUESTION)
+
+    assert [t["name"] for t in fake.bodies[0]["tools"]] == ["open_tab"]
+
+
+async def test_find_datasheet_becomes_an_open_tab_action(tmp_path: Path) -> None:
+    fake = FakeClaude(
+        message(
+            None,
+            stop_reason="tool_use",
+            content=[tool_call("find_datasheet", {"part_number": "NE555P"})],
+        ),
+        message("That's a 555 timer. Its datasheet is open."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert [a.model_dump() for a in result.actions] == [
+        {
+            "type": "open_tab",
+            "url": "https://www.digikey.com/en/products/result?keywords=NE555P",
+            "title": "NE555P datasheet",
+        }
+    ]
+    tool_result = fake.bodies[1]["messages"][2]["content"][0]
+    assert tool_result["tool_use_id"] == "toolu_1"
+    assert "is_error" not in tool_result
+
+
+async def test_a_refused_url_goes_back_to_claude_as_an_error(tmp_path: Path) -> None:
+    fake = FakeClaude(
+        message(
+            None,
+            stop_reason="tool_use",
+            content=[tool_call("open_tab", {"url": "file:///C:/x", "title": "x"})],
+        ),
+        message("I can't open that."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert result.actions == []
+    tool_result = fake.bodies[1]["messages"][2]["content"][0]
+    assert tool_result["is_error"] is True
+    assert "https" in tool_result["content"]
+
+
+async def test_at_most_two_tabs_per_answer(tmp_path: Path) -> None:
+    calls = [
+        tool_call("open_tab", {"url": f"https://example.com/{n}", "title": str(n)}, f"toolu_{n}")
+        for n in range(3)
+    ]
+    fake = FakeClaude(message(None, stop_reason="tool_use", content=calls), message("Opened."))
+    assistant, _ = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert [a.model_dump()["url"] for a in result.actions] == [
+        "https://example.com/0",
+        "https://example.com/1",
+    ]
+    results = fake.bodies[1]["messages"][2]["content"]
+    assert [r.get("is_error", False) for r in results] == [False, False, True]
+
+
+async def test_web_search_citations_become_https_sources_and_searches_are_charged(
+    tmp_path: Path,
+) -> None:
+    def cited(text: str, url: str, title: str) -> dict[str, object]:
+        location = {
+            "type": "web_search_result_location",
+            "url": url,
+            "title": title,
+            "encrypted_index": "x",
+            "cited_text": "...",
+        }
+        return {"type": "text", "text": text, "citations": [location]}
+
+    content: list[dict[str, object]] = [
+        {
+            "type": "server_tool_use",
+            "id": "srvtoolu_1",
+            "name": "web_search",
+            "input": {"query": "esp32-c6 pins"},
+        },
+        {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": []},
+        cited("GPIO8 drives the LED. ", "https://docs.example.com/c6", "ESP32-C6 guide"),
+        cited("Strapping pins: 8 and 9.", "https://docs.example.com/c6", "ESP32-C6 guide"),
+        cited(" Skip this.", "http://insecure.example.com", "Old page"),
+    ]
+    usage = {
+        "input_tokens": 1_000,
+        "output_tokens": 200,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "server_tool_use": {"web_search_requests": 2, "web_fetch_requests": 0},
+    }
+    fake = FakeClaude(message(content=content, usage=usage))
+    assistant, ledger = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert result.text == "GPIO8 drives the LED. Strapping pins: 8 and 9. Skip this."
+    assert [s.model_dump() for s in result.sources] == [
+        {"url": "https://docs.example.com/c6", "title": "ESP32-C6 guide"}
+    ]
+    assert result.cost_usd == pytest.approx(0.008 + 0.02)
+    assert await ledger.spent_usd() == pytest.approx(0.028)

@@ -65,3 +65,12 @@ def test_unknown_model_counts_high_and_warns(caplog: pytest.LogCaptureFixture) -
 
     assert cost == pytest.approx(10.00)
     assert "claude-something-new" in caplog.text
+
+
+def test_web_searches_cost_a_cent_each_on_top_of_tokens() -> None:
+    searched = usage(
+        input_tokens=1_000_000,
+        server_tool_use={"web_search_requests": 3, "web_fetch_requests": 0},
+    )
+
+    assert cost_usd(searched, "claude-opus-5-5") == pytest.approx(4.00 + 0.03)

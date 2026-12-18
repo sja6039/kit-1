@@ -31,6 +31,10 @@ PRICES: dict[str, Prices] = {
     "claude-opus-4-8": Prices(5.00, 25.00, 6.25, 10.00, 0.50),
 }
 
+# Anthropic web search, per search, on top of tokens (checked 2026-12-17). Failed searches
+# aren't billed and aren't counted in usage.
+WEB_SEARCH_USD = 10.00 / 1_000
+
 # For a model missing from the table: the highest current rates (Claude Fable 5.1), so the
 # budget over-counts rather than under-counts. A warning names the model to add.
 UNKNOWN_MODEL_PRICES = Prices(10.00, 50.00, 12.50, 20.00, 1.00)
@@ -74,6 +78,11 @@ def cost_usd(usage: BetaUsage, requested_model: str) -> float:
     Attempts declined before any output are counted too: over-counting a few input tokens
     is safer for a budget than guessing they were free.
     """
+    searches = usage.server_tool_use.web_search_requests if usage.server_tool_use else 0
+    return _token_cost(usage, requested_model) + searches * WEB_SEARCH_USD
+
+
+def _token_cost(usage: BetaUsage, requested_model: str) -> float:
     if not usage.iterations:
         return _attempt_cost(
             prices_for(requested_model),
