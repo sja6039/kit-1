@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-17):** building stages 1 and 2. The server answers questions with Claude within the monthly budget, sees camera frames sent with them, and keeps a searchable history (in review); it can't hear yet (M1-02).
+> **Status (2026-12-17):** building stages 1 and 2. The Kit container runs CUDA in Docker (M0-01). The server answers questions with Claude within the monthly budget, sees camera frames sent with them and keeps a searchable history; the desktop app records with the hotkey, shows answers and history. Kit can't hear yet (speech recognition, M1-02).
 
 ## Guides
 
@@ -14,6 +14,7 @@ A voice and vision assistant for an electronics desk: you ask out loud, it looks
 | Call the Kit server (from the desktop app or a script) | [docs/calling-kit.md](docs/calling-kit.md) |
 | Find my way around the code, or add a tool | [docs/repo-layout.md](docs/repo-layout.md) |
 | Make a change and open a PR | [docs/contributing.md](docs/contributing.md) |
+| Set up the homelab host and Kit's GPU container | [docs/new-kit-host.md](docs/new-kit-host.md) |
 
 ## How it works
 
@@ -81,6 +82,8 @@ npm install
 npm run tauri dev                      # opens the KIT-1 window
 ```
 
+On first run it asks for the server's address (like `192.168.1.50`; port 8700 is assumed) and the token (`KIT_CLIENT_TOKEN` from the server's `.env`), and checks both before saving. Then hold **Ctrl+Shift+Space**, speak, release. **H** opens history, **F11** toggles full screen, **SETUP** changes the server or deletes all history. Windows asks once whether KIT-1 may use the microphone.
+
 ## Tests and checks
 
 Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only accepts PRs that pass. The commands to run them yourself are in [docs/contributing.md](docs/contributing.md#checks-before-every-pr).
@@ -89,7 +92,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 
 | Area | Homelab server | Desktop app |
 |---|---|---|
-| Push-to-talk questions | Planned | Planned |
+| Push-to-talk questions | `/ask` with Claude; hearing waits on M1-02 | Hotkey, recording, answer view |
 | Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | Planned |
 | Doc and link tabs | Planned | Planned |
 | Live video | n/a (stays on the desktop) | Planned |
@@ -98,9 +101,9 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Safety callouts | Planned | Planned |
 | Timers and reminders | Planned | Planned |
 | Project notebook | Planned | Planned |
-| History | Planned | Planned |
+| History | Saved and searchable (`GET /history`) | History panel with search |
 
-Known gaps (2026-12-16): the homelab has no GPU container or Docker yet (M0-01). The app uses Tauri's default icon until Kit has its own.
+
 
 ## Contributing
 

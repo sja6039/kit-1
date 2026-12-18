@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import { createClient, KitError } from "./client";
+
+const TOKEN = "made-up-token";
+
+function fakeFetch(respond: (url: string, init: RequestInit) => Response | Promise<Response>) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    calls.push({ url, init: init ?? {} });
+    return Promise.resolve(respond(url, init ?? {}));
+  };
+  return { fetch, calls };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+describe("ask", () => {
+  it("sends the WAV and session as a form with the token", async () => {
+    const reply = { answered: true, transcript: "q", text: "a", actions: [], cost_usd: 0.01 };
+    const { fetch, calls } = fakeFetch(() => json(reply));
+    const client = createClient({ serverUrl: "http://kit:8700", token: TOKEN, fetch });
+
+    const result = await client.ask(new Uint8Array([1, 2, 3]), "session-1");
+
+    expect(result).toEqual(reply);
+    expect(calls).toHaveLength(1);
+    const [call] = calls;
+    expect(call.url).toBe("http://kit:8700/ask");
+    expect(call.init.method).toBe("POST");
+    expect(new Headers(call.init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
+    const form = call.init.body as FormData;
+    expect(form.get("session_id")).toBe("session-1");
+    const audio = form.get("audio") as File;
+    expect(audio.type).toBe("audio/wav");
+    expect(new Uint8Array(await audio.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("passes a not-answered reply through", async () => {
+    const reply = { answered: false, reason: "no_speech", message: "I didn't hear anything." };
+    const { fetch } = fakeFetch(() => json(reply));
+
+    const result = await createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).ask(
+      new Uint8Array(),
+      "s",
+    );
+
+    expect(result).toEqual(reply);
+  });
+
+  it("turns a 401 into a message about the token", async () => {
+    const { fetch } = fakeFetch(() => json({ error: "unauthorized", message: "x" }, 401));
+
+    const asking = createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).ask(
+      new Uint8Array(),
+      "s",
+    );
+
+    await expect(asking).rejects.toThrow(/KIT_CLIENT_TOKEN/);
+  });
+
+  it("uses the server's message for other errors", async () => {
+    const { fetch } = fakeFetch(() =>
+      json({ error: "bad_request", field: "audio", message: "audio must be 16 kHz" }, 400),
+    );
+
+    const asking = createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).ask(
+      new Uint8Array(),
+      "s",
+    );
+
+    await expect(asking).rejects.toMatchObject({
+      status: 400,
+      code: "bad_request",
+      message: "audio must be 16 kHz",
+    });
+  });
+
+  it("says when the server can't be reached", async () => {
+    const fetch = (() =>
+      Promise.reject(new TypeError("Failed to fetch"))) as typeof globalThis.fetch;
+
+    const asking = createClient({ serverUrl: "http://kit:8700", token: TOKEN, fetch }).ask(
+      new Uint8Array(),
+      "s",
+    );
+
+    await expect(asking).rejects.toThrow(/Can't reach the Kit server at http:\/\/kit:8700/);
+    await expect(asking).rejects.toBeInstanceOf(KitError);
+  });
+
+  it("rejects a reply it doesn't understand", async () => {
+    const { fetch } = fakeFetch(() => json({ hello: "world" }));
+
+    const asking = createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).ask(
+      new Uint8Array(),
+      "s",
+    );
+
+    await expect(asking).rejects.toThrow(/doesn't understand/);
+  });
+});
+
+describe("history", () => {
+  it("passes search and paging and the token", async () => {
+    const { fetch, calls } = fakeFetch(() => json({ items: [], next_before: null }));
+    const client = createClient({ serverUrl: "http://kit", token: TOKEN, fetch });
+
+    await client.history({ q: " resistor ", before: 42, limit: 10 });
+
+    expect(calls[0]?.url).toBe("http://kit/history?q=resistor&before=42&limit=10");
+    expect(new Headers(calls[0]?.init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("sends no query string when there's nothing to filter", async () => {
+    const { fetch, calls } = fakeFetch(() => json({ items: [], next_before: null }));
+
+    await createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).history({ q: "  " });
+
+    expect(calls[0]?.url).toBe("http://kit/history");
+  });
+
+  it("deletes with DELETE", async () => {
+    const { fetch, calls } = fakeFetch(() => new Response(null, { status: 204 }));
+
+    await createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).deleteHistory();
+
+    expect(calls[0]?.init.method).toBe("DELETE");
+  });
+});
+
+describe("health", () => {
+  it("needs no token", async () => {
+    const { fetch, calls } = fakeFetch(() => json({ status: "ok", version: "0.1.0" }));
+
+    await createClient({ serverUrl: "http://kit", token: TOKEN, fetch }).health();
+
+    expect(new Headers(calls[0]?.init.headers).has("authorization")).toBe(false);
+  });
+});
