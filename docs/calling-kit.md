@@ -63,7 +63,7 @@ The app carries these out in order. Box coordinates are pixels on the frame the 
 
 | `type` | Fields | What the app does |
 |---|---|---|
-| `highlight` | `boxes`: list of `{label, x, y, w, h}` | Draws labeled boxes on the live video; with `/track` open, they follow the parts |
+| `highlight` | `boxes`: 1 to 4 `{label, x, y, w, h}` in pixels of the frame the app sent (already scaled back from what Claude saw); labels up to 40 characters | Draws labeled boxes on the live video; with `/track` open, they follow the parts. At most one per answer, and only when a frame came with the question. |
 | `open_tab` | `url` (always `https://`), `title` | Opens the page in a new tab in the side panel. At most two per answer. |
 | `safety` | `message` | Shows a safety callout above the answer and speaks it first. At most one per answer. |
 | `set_timer` | `id`, `label`, `fire_at` (UTC time) | Starts a timer; when it fires, shows `label` and speaks it through `/speak`. The server makes the `id` (like `t-3fa2c1`); send it back in `timers` while the timer runs. At most 3 per answer. |
