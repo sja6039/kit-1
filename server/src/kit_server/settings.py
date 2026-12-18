@@ -34,6 +34,13 @@ DEFAULT_MONTHLY_BUDGET_USD = 20.0
 # Times Sam says ("at 6 pm") are in this zone. UTC until KIT_TIMEZONE is set; main warns.
 DEFAULT_TIMEZONE = "UTC"
 
+# Whisper (M1-02). large-v3 fits the Titan Xp's 12 GB with room to spare. int8 because Pascal
+# has no fast float16, and int8 is close to float32 accuracy at a quarter of the memory.
+DEFAULT_WHISPER_MODEL = "large-v3"
+WHISPER_DEVICES = ("auto", "cuda", "cpu")
+DEFAULT_WHISPER_DEVICE = "auto"
+DEFAULT_WHISPER_COMPUTE_TYPE = "int8"
+
 # Relative to where the server starts (server/ locally, /app in Docker). Git-ignored.
 DEFAULT_DATA_DIR = "data"
 
@@ -53,6 +60,10 @@ class Settings:
     monthly_budget_usd: float
     data_dir: Path
     timezone: ZoneInfo
+    whisper_model: str
+    whisper_device: str
+    whisper_compute_type: str
+    model_dir: Path
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -67,6 +78,11 @@ class Settings:
             monthly_budget_usd=_parse_budget(env.get("KIT_MONTHLY_BUDGET_USD", "")),
             data_dir=Path(env.get("KIT_DATA_DIR", "").strip() or DEFAULT_DATA_DIR),
             timezone=_parse_timezone(env.get("KIT_TIMEZONE", "")),
+            whisper_model=env.get("KIT_WHISPER_MODEL", "").strip() or DEFAULT_WHISPER_MODEL,
+            whisper_device=_parse_whisper_device(env.get("KIT_WHISPER_DEVICE", "")),
+            whisper_compute_type=env.get("KIT_WHISPER_COMPUTE_TYPE", "").strip()
+            or DEFAULT_WHISPER_COMPUTE_TYPE,
+            model_dir=Path(env.get("KIT_MODEL_DIR", "").strip() or DEFAULT_DATA_DIR + "/models"),
         )
 
     def __repr__(self) -> str:
@@ -76,7 +92,10 @@ class Settings:
             f"anthropic_api_key=<hidden>, claude_model={self.claude_model!r}, "
             f"claude_effort={self.claude_effort!r}, "
             f"monthly_budget_usd={self.monthly_budget_usd}, data_dir={str(self.data_dir)!r}, "
-            f"timezone={self.timezone.key!r})"
+            f"timezone={self.timezone.key!r}, whisper_model={self.whisper_model!r}, "
+            f"whisper_device={self.whisper_device!r}, "
+            f"whisper_compute_type={self.whisper_compute_type!r}, "
+            f"model_dir={str(self.model_dir)!r})"
         )
 
 
@@ -144,3 +163,12 @@ def _parse_timezone(raw: str) -> ZoneInfo:
             f"KIT_TIMEZONE {name!r} isn't a time zone. Use a name like America/Chicago "
             "or Europe/London."
         ) from error
+
+
+def _parse_whisper_device(raw: str) -> str:
+    device = raw.strip() or DEFAULT_WHISPER_DEVICE
+    if device not in WHISPER_DEVICES:
+        raise SettingsError(
+            f"KIT_WHISPER_DEVICE must be one of {', '.join(WHISPER_DEVICES)}, got {device!r}."
+        )
+    return device
