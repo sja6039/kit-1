@@ -404,6 +404,18 @@ When the hotkey is released, the app draws the current video frame onto an in-me
 - The video shows the whole frame (letterboxed if the screen shape differs), so what Sam sees is what Kit sees. Boxes (M3-03) will be drawn in the same frame coordinates.
 - The camera choice and on/off live in local storage, like the server settings.
 
+### Decision: tabs are child webviews inside Kit's window (2026-12-18)
+
+A tab is a real browser pane (a Tauri child webview, from the `unstable` feature) laid over the tab panel's content area and moved with it. An iframe was set aside: most datasheet and parts sites forbid being framed, so the tab would be blank.
+
+- Only `https://` URLs open: the server checks, and the app checks again before opening (`tabs/tabs.ts`, same rules as the server).
+- The pages are remote, and Tauri capabilities apply only to the app's own page, so a tab can't call any of Kit's commands. The app page gained only the permissions to create, place, show, hide and close webviews.
+- Native panes draw above the app's HTML, so they hide while the history panel is open, and close when the setup screen opens.
+- At most 6 tabs; opening a seventh closes the oldest. Opening a page that's already open switches to it.
+- Trade-off: depends on Tauri's `unstable` multi-webview API; a Tauri update could change it.
+- Set aside: an "open in your browser" button (needs a plugin that launches programs, which CLAUDE.md rule 6 keeps out).
+- In a plain browser (`npm run dev`), tabs fall back to sandboxed iframes.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

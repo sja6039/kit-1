@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-18):** building stages 1 and 2. Kit hears spoken questions (Whisper, M1-02) and answers them with Claude within the monthly budget, sees camera frames sent with them, finds datasheets and searches the web, flags safety risks, sets timers, and keeps a searchable history. The desktop app shows the live desk video, sends the frame at hotkey release with the question, and shows answers and history; it runs on Windows. See [Status and known gaps](#status-and-known-gaps).
+> **Status (2026-12-18):** building stages 1 and 2. Kit hears spoken questions (Whisper, M1-02) and answers them with Claude within the monthly budget, sees camera frames sent with them, finds datasheets and searches the web, flags safety risks, sets timers, and keeps a searchable history. The desktop app shows the live desk video, sends the frame at hotkey release with the question, opens datasheets and pages in tabs beside it, and shows answers, sources and history; it runs on Windows. See [Status and known gaps](#status-and-known-gaps).
 
 ## Guides
 
@@ -104,7 +104,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 |---|---|---|
 | Push-to-talk questions | Whisper, then Claude, on `/ask` | Hotkey, recording, answer view |
 | Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | The frame at hotkey release goes with the question |
-| Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Planned (M2-04) |
+| Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Tab panel beside the video (up to 6 pages); sources listed with the answer |
 | Live video | n/a (stays on the desktop) | Fills the main area; camera picker, on/off toggle, CAMERA ON indicator |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
 | Spoken replies | Planned | Planned |
