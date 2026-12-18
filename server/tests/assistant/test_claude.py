@@ -305,7 +305,7 @@ async def test_find_datasheet_becomes_an_open_tab_action(tmp_path: Path) -> None
         {
             "type": "open_tab",
             "url": "https://www.digikey.com/en/products/result?keywords=NE555P",
-            "title": "NE555P datasheet",
+            "title": "NE555P parts search",
         }
     ]
     tool_result = fake.bodies[1]["messages"][2]["content"][0]

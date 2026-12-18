@@ -15,13 +15,19 @@ from tests.tools.situation import SITUATION
         ("74HC595N", "74HC595N"),
     ],
 )
-def test_opens_the_listing_for_the_part(part: str, query: str) -> None:
+def test_opens_a_parts_search_for_the_part(part: str, query: str) -> None:
     result = make_find_datasheet().run({"part_number": part}, SITUATION)
 
     action = result.actions[0].model_dump()
     assert action["url"] == f"https://www.digikey.com/en/products/result?keywords={query}"
-    assert action["title"] == f"{part.strip()} datasheet"
+    assert action["title"] == f"{part.strip()} parts search"
     assert not result.is_error
+
+
+def test_tells_claude_the_tab_is_a_search_not_the_datasheet() -> None:
+    result = make_find_datasheet().run({"part_number": "NE555P"}, SITUATION)
+    assert "parts search" in result.text
+    assert "not the datasheet" in result.text
 
 
 @pytest.mark.parametrize("part", ["", "x", "555 timer chip", "LM 7805", "NE555?<script>", "-ABC"])

@@ -237,6 +237,19 @@ With a headset on and eyes on the work, hearing the answer matters more than rea
 - Trade-off: a search costs $0.01 plus its results as input tokens, roughly $0.02 to $0.05 a question that searches. Two searches keep a bad question under about $0.10.
 - Set aside: searching for every datasheet (slower and paid for a lookup that rarely needs it); a parts API such as Octopart or Digi-Key's (another account and key for the same link).
 
+### Decision: datasheet requests open the maker's PDF; "what is it" opens a parts search (2026-12-17, later)
+
+Replaces the first half of the Decision above. In use, the Digi-Key tab was a search list, often topped by an unknown maker, and Kit called it "the datasheet". Now:
+
+- **"Open the datasheet" or "what's the pinout":** one web search, then `open_tab` on the maker's own datasheet (for an NE555, `ti.com/lit/ds/symlink/ne555.pdf`). `find_datasheet` is the fallback when no result comes from the maker.
+- **"What is this chip?":** Claude answers from what it knows and opens the free parts search, and says it's a parts search.
+- `find_datasheet` titles its tab "... parts search", and its result tells Claude not to call it the datasheet.
+
+Measured on 2026-12-17: a datasheet request costs about $0.14 to $0.16 (the search results are read as input tokens), against about $0.05 for "what is it". At $20 a month that's still over 100 datasheet requests, but it's why searching is kept to explicit requests.
+
+- Trade-off: the datasheet tab costs about 10 cents more than before.
+- To undo: the "Pages and search" lines in `assistant/prompt.py`.
+
 ### Decision: web search calls run directly, without dynamic filtering (2026-12-17)
 
 Anthropic's `web_search_20260318` normally filters results in a code sandbox before Claude reads them. Kit sets `allowed_callers: ["direct"]` instead: a spoken answer can't wait for a sandbox to start, and Kit's searches are one or two lookups, where filtering saves little. Citations become the answer's `sources`, which the app shows (Anthropic's terms ask for them).
