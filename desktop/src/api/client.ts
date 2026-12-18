@@ -45,6 +45,12 @@ export interface HistoryPage {
   next_before: number | null;
 }
 
+/** What goes with a question besides the recording. */
+export interface AskExtras {
+  /** The camera frame at hotkey release, as JPEG bytes; left out when the camera is off. */
+  image?: Uint8Array | null;
+}
+
 export class KitError extends Error {
   constructor(
     message: string,
@@ -62,7 +68,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 
 export interface KitClient {
   health(): Promise<{ status: "ok"; version: string }>;
-  ask(wav: Uint8Array, sessionId: string): Promise<AskReply>;
+  ask(wav: Uint8Array, sessionId: string, extras?: AskExtras): Promise<AskReply>;
   history(options?: { q?: string; before?: number | null; limit?: number }): Promise<HistoryPage>;
   deleteHistory(): Promise<void>;
 }
@@ -104,10 +110,17 @@ export function createClient(options: {
       return (await response.json()) as { status: "ok"; version: string };
     },
 
-    async ask(wav, sessionId) {
+    async ask(wav, sessionId, extras = {}) {
       const form = new FormData();
       form.append("audio", new Blob([wav as BlobPart], { type: "audio/wav" }), "question.wav");
       form.append("session_id", sessionId);
+      if (extras.image) {
+        form.append(
+          "image",
+          new Blob([extras.image as BlobPart], { type: "image/jpeg" }),
+          "snapshot.jpg",
+        );
+      }
       const response = await call("/ask", {
         method: "POST",
         headers: authorized,

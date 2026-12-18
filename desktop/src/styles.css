@@ -46,10 +46,51 @@ body {
 }
 
 .video-well {
+  position: relative;
   display: grid;
   place-items: center;
+  min-height: 0;
+  overflow: hidden;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
+}
+
+/* The whole frame stays visible (contain), so what Kit sees is what Sam sees. */
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.video.hidden {
+  display: none;
+}
+
+.video-message {
+  max-width: 60ch;
+  text-align: center;
+  padding: 0 16px;
+}
+
+.video-controls {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.video-controls .button {
+  background: var(--color-surface);
+  font-size: 12px;
+}
+
+.camera-on {
+  color: var(--color-danger);
+  font-size: 12px;
+  letter-spacing: 0.06em;
 }
 
 .mono {
