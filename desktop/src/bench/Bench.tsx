@@ -18,7 +18,7 @@ import { sentences } from "../speech/sentences";
 import { TabPanel } from "../tabs/TabPanel";
 import { tauriTabHost } from "../tabs/host";
 import { initialTabs, tabsReducer } from "../tabs/tabs";
-import { tabsToOpen } from "./actions";
+import { safetyNote, tabsToOpen } from "./actions";
 import { conversationReducer, initialConversation } from "./conversation";
 
 /** One ID per app run: groups follow-up questions (F-6). Restarting the app starts fresh. */
@@ -130,7 +130,9 @@ export function Bench({
       const reply = await client.ask(wav, SESSION_ID, { image });
       dispatch({ type: "replied", reply });
       if (reply.answered) {
-        speakAnswer(sentences(reply.text));
+        // The safety note is heard first (PRD F-8), then the answer.
+        const note = safetyNote(reply.actions);
+        speakAnswer([...(note ? [note] : []), ...sentences(reply.text)]);
         for (const tab of tabsToOpen(reply.actions)) dispatchTabs({ type: "open", ...tab });
       }
     } catch (problem) {
@@ -230,6 +232,12 @@ export function Bench({
           )}
           {state.answer && (
             <>
+              {state.answer.safety && (
+                <div className="safety-callout" role="alert">
+                  <h2 className="mono label">⚠ SAFETY</h2>
+                  <p>{state.answer.safety}</p>
+                </div>
+              )}
               <h2 className="mono label">KIT</h2>
               <p className="answer-text">{state.answer.text}</p>
               {state.answer.sources.length > 0 && (

@@ -31,9 +31,24 @@ describe("conversation", () => {
     expect(done).toEqual({
       phase: "ready",
       transcript: "what's ohm's law?",
-      answer: { text: "V = IR.", costUsd: 0.012, sources: [] },
+      answer: { text: "V = IR.", costUsd: 0.012, sources: [], safety: null },
       notice: null,
     });
+  });
+
+  it("keeps the safety note with the answer", () => {
+    const risky: ConversationEvent = {
+      type: "replied",
+      reply: {
+        answered: true,
+        transcript: "can I open the PSU?",
+        text: "Yes, once it's discharged.",
+        actions: [{ type: "safety", message: "Unplug it first." }],
+        cost_usd: 0.01,
+      },
+    };
+    const done = run({ type: "pressed" }, { type: "released" }, risky);
+    expect(done.answer?.safety).toBe("Unplug it first.");
   });
 
   it("ignores key repeats while listening and presses while thinking", () => {

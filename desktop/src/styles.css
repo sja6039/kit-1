@@ -365,3 +365,25 @@ body {
   color: var(--color-text-muted);
   border-style: dashed;
 }
+
+/* --- Safety callout (M2-08): above the answer, in the danger colour ------------------------ */
+
+.safety-callout {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--color-danger);
+  border-left-width: 6px;
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+}
+
+.safety-callout .label {
+  color: var(--color-danger);
+  margin: 0 0 4px;
+}
+
+.safety-callout p {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text);
+}
