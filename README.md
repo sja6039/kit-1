@@ -107,7 +107,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Planned (M2-04) |
 | Live video | n/a (stays on the desktop) | Planned |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
-| Spoken replies | Planned | Planned |
+| Spoken replies | `POST /speak` with Piper (units spelled out) | Planned (M2-06) |
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | Planned (M2-08) |
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Planned (M2-09 desktop part) |
 | Project notebook | Planned | Planned |

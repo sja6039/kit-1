@@ -84,6 +84,20 @@ All need the same `Authorization` header.
 | `PATCH /notes/{id}` | Changes a note's `text` | The note |
 | `DELETE /notes/{id}` | Deletes one note | 204 |
 
+## Speak
+
+`POST /speak` with `Content-Type: application/json` and the token:
+
+```json
+{"text": "Unplug it first: there's mains voltage inside."}
+```
+
+- `text`: 1 to 2000 characters, not blank; no other fields. A bad body is a 400 naming `text`.
+- Returns `audio/wav`: mono, 16-bit, at the voice's rate (22,050 Hz for the default voice). `Cache-Control: no-store`.
+- Units are spelled out before speaking ("220 Ω" is said "220 ohms", "14 mA" "14 milliamps"), so send the answer text as shown.
+- **Send one sentence at a time** and play each as it arrives, requesting the next while the current one plays. A sentence takes about 0.2 to 0.3 seconds to make, so speech starts quickly even for a long answer.
+- Nothing is stored or logged except the character count and timing.
+
 ## History
 
 Every answered question is saved on the server, text only: what Kit heard and what it answered. Unanswered questions (any `reason`) aren't saved.

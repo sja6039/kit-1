@@ -395,10 +395,28 @@ One `compose.yaml` at the repo root builds the server from a CUDA 12 image and g
 - Set aside: running from a uv environment directly in CT 102 (CUDA libraries would then be installed by hand on the container).
 - To undo: run `uv run --env-file ../.env kit-server` in `server/` with CUDA 12 and cuDNN 9 installed.
 
+### Decision: spoken replies use Piper on the CPU, one sentence at a time (2026-12-18)
+
+The PRD and build plan said "Kokoro on the GPU, else Piper". Measured on the dev container (2 CPU cores) on 2026-12-18, for the first sentence of a typical answer:
+
+| Voice | Time to make the first sentence | Notes |
+|---|---|---|
+| Kokoro v1.0 (ONNX, CPU) | about 2.4 s | Best sound; too slow on the CPU for the 1.5 s target |
+| Piper `en_US-lessac-medium` | about 0.2 to 0.3 s | Clear, a little flatter; the default |
+
+Kokoro on the GPU would need the GPU build of onnxruntime, which can't be installed beside the CPU build that faster-whisper uses, and whose support for Pascal is uncertain. Piper is fast enough on the CPU and leaves the GPU to Whisper.
+
+- `POST /speak` takes one sentence or short answer; the app (M2-06) sends the answer sentence by sentence, so speech starts after the first.
+- Units are spelled out on the server (`speech/voice.py`, `speakable`), so every client gets the same reading.
+- The voice is `KIT_VOICE`; Sam picks the final one (PRD open question). `en_US-lessac-medium` is the default; `en_US-ljspeech-medium` and `en_US-hfc_female-medium` are similar speed.
+- Trade-off: Piper sounds less natural than Kokoro. Piper (`piper-tts`) and espeak-ng are GPL-3.0; they're server dependencies that are installed, not shipped in this repo.
+- To undo: a Kokoro `VoiceModel` behind the same interface, if a GPU build can share the container with faster-whisper.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
 - **No time zone database in the CUDA image:** Python's `zoneinfo` needs one, so `tzdata` is a server dependency and the zones load from it (`tests/test_timezones.py` checks this with the system database hidden).
+- **onnxruntime in LXC prints `pthread_setaffinity_np failed`** when Piper loads. It's harmless (the container limits which CPUs it may pin to) and Piper has no setting to stop it.
 - **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it. `nvidia-smi` showing "CUDA Version: 13.0" is the driver's ceiling, not a reason to use CUDA 13.
 - **Driver installers:** the host gets the full install (`--dkms --kernel-module-type=proprietary`); `--no-kernel-modules` is only ever run inside the container.
 - **Camera placement matters more than resolution:** overhead, looking straight down, with even light. An angled monitor webcam can't read resistor bands.
