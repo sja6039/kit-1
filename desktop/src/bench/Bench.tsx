@@ -7,6 +7,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
 import { createClient, KitError } from "../api/client";
 import { startRecording, type Recording } from "../audio/recorder";
+import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
 import { MAX_RECORDING_SECONDS } from "../audio/wav";
 import { HistoryPanel } from "../history/HistoryPanel";
 import { HOTKEY_LABEL, usePushToTalk } from "../ptt/hotkey";
@@ -32,6 +33,7 @@ export function Bench({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [listeningSeconds, setListeningSeconds] = useState(0);
   const recording = useRef<Promise<Recording> | null>(null);
+  const videoWell = useRef<VideoWellHandle>(null);
 
   useEffect(() => {
     let current = true;
@@ -73,9 +75,12 @@ export function Bench({
     dispatch({ type: "released" });
     const pending = recording.current;
     recording.current = null;
+    // The frame at the moment of release goes with the question (F-2); grab it first.
+    const frame = videoWell.current?.captureFrame().catch(() => null) ?? Promise.resolve(null);
     try {
       const wav = await (await pending).stop();
-      dispatch({ type: "replied", reply: await client.ask(wav, SESSION_ID) });
+      const image = await frame;
+      dispatch({ type: "replied", reply: await client.ask(wav, SESSION_ID, { image }) });
     } catch (problem) {
       dispatch({
         type: "failed",
@@ -146,9 +151,7 @@ export function Bench({
       </header>
 
       <div className="bench">
-        <main className="video-well">
-          <p className="mono muted">Live video arrives with ticket M2-02.</p>
-        </main>
+        <VideoWell ref={videoWell} />
 
         <section className="answer-column" aria-live="polite">
           {state.transcript && (

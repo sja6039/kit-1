@@ -41,6 +41,22 @@ describe("ask", () => {
     expect(new Uint8Array(await audio.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
   });
 
+  it("sends the camera frame as a JPEG when there is one, and no image field otherwise", async () => {
+    const reply = { answered: true, transcript: "q", text: "a", actions: [], cost_usd: 0.01 };
+    const { fetch, calls } = fakeFetch(() => json(reply));
+    const client = createClient({ serverUrl: "http://kit:8700", token: TOKEN, fetch });
+
+    await client.ask(new Uint8Array([1]), "s", { image: new Uint8Array([0xff, 0xd8, 0xff]) });
+    await client.ask(new Uint8Array([1]), "s", { image: null });
+
+    expect(calls).toHaveLength(2);
+    const [withFrame, withoutFrame] = calls;
+    const image = (withFrame.init.body as FormData).get("image") as File;
+    expect(image.type).toBe("image/jpeg");
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
+    expect((withoutFrame.init.body as FormData).has("image")).toBe(false);
+  });
+
   it("passes a not-answered reply through", async () => {
     const reply = { answered: false, reason: "no_speech", message: "I didn't hear anything." };
     const { fetch } = fakeFetch(() => json(reply));
