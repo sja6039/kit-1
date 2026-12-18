@@ -285,6 +285,46 @@ The project notebook and history must survive restarts and be searchable. SQLite
 - Set aside: notes in the Obsidian vault (possible later, as an export); a separate database server (more than one user needs).
 - To undo: the storage module is the only code that touches SQLite.
 
+### Decision: history search is plain substring matching (2026-12-17)
+
+`q` matches anywhere in the question or answer, ignoring case, so "resist" finds "resistor". One person's history stays small (thousands of rows), so a full scan is instant.
+
+- Trade-off: no ranking and no word stemming; results are simply newest first.
+- Set aside: SQLite full-text search (FTS5): ranked, but matches whole words only unless configured, and adds a second table to keep in step.
+- To undo: add an FTS5 table in a new migration; the API doesn't change.
+
+### Decision: a failed history save doesn't lose the answer (2026-12-17)
+
+If saving to history fails (say, a full disk), Sam still gets the answer he already paid for; the log records the failure without the question or answer. Unanswered questions aren't saved at all.
+
+- Trade-off: history can miss an entry when the disk is in trouble.
+
+### Decision: "delete all history" removes the text from disk (2026-12-17)
+
+SQLite normally leaves deleted text in the file until it's reused. Kit turns on `secure_delete`, compacts the file and empties the write-ahead log after "delete all", and a test checks the text is gone from every file.
+
+- Trade-off: deletes take a little longer; irrelevant at this size.
+
+### Decision: the app calls the server directly, allowed by CORS (2026-12-17)
+
+The app's page calls the Kit server with `fetch`, so the server allows exactly the app's origins (`http://tauri.localhost` on Windows, `tauri://localhost` elsewhere, and the Vite dev server) to read its replies. The app's security policy (CSP) lets it connect only to port 8700 on any host, since the server's address is entered at setup; this widens the M0-02 policy by just that, plus Tauri's own IPC.
+
+- Trade-off: a server on another port needs the CSP changed too.
+- Set aside: Tauri's HTTP plugin (requests from Rust, no CORS, but a second network path to maintain and scope).
+
+### Decision: the microphone opens only while the hotkey is held (2026-12-17)
+
+Pressing the hotkey opens the mic; releasing (plus a quarter second, so the last word isn't clipped) closes it. Windows' "microphone in use" indicator is therefore only on while Sam is asking. Audio is kept in memory, encoded as 16 kHz mono WAV, and sent; never saved.
+
+- Trade-off: opening the mic takes a moment, which may clip the first syllable. M1-06 measures it; if it does, keep the mic open and record only while held.
+
+### Decision: server address and token live in the app's local storage (2026-12-17)
+
+The setup screen saves them on this PC, after checking them against the server. The token only lets this app use Kit on the home network; the Claude API key never leaves the server. "Delete all history" sits on the same screen until the settings screen (M4-04).
+
+- Trade-off: anyone with access to the PC's user account can read the token; acceptable for a home bench.
+- Set aside: the OS credential store (another plugin and permission for little gain at home).
+
 ### Decision: safety notes are a separate action (2026-12-16)
 
 Sam is new to electronics, so a risk must stand out from the answer, not hide in the middle of it. Claude returns safety notes through a `safety` action; the app shows them as a distinct callout and speaks them first.
@@ -295,6 +335,13 @@ Sam is new to electronics, so a risk must stand out from the answer, not hide in
 
 Single-syllable wake words trigger falsely and get missed. The hotkey stays the main way to talk to Kit.
 
+### Decision: Kit's container gets 8 GB of RAM, not 16 (2026-12-16)
+
+The Proxmox host has about 15.5 GB free, so 16 GB wasn't possible. Whisper large-v3 runs in the Titan Xp's own 12 GB, so system RAM mostly holds the model while it loads (about 3 GB), Python, Docker and the voice model: about 5 to 6 GB at peak. 2 GB of swap absorbs a rare spike instead of the container being killed. An LXC memory setting is a ceiling, not a reservation, so the host keeps whatever Kit doesn't use.
+
+- Trade-off: less room for running a local detector (M4-05) alongside Whisper; measure then.
+- To undo: raise the container's memory in Proxmox; nothing in the code depends on it.
+
 ### Decision: feature branches into main; Sam merges (2026-12-16)
 
 There's no separate production environment yet, so one reviewed PR per ticket into `main` is enough.
@@ -303,9 +350,18 @@ There's no separate production environment yet, so one reviewed PR per ticket in
 - Set aside: Jupiter's feature → dev → main flow, until there's a deployed server worth protecting.
 - To undo: create `dev` from `main` and point feature PRs at it.
 
+### Decision: GPU shared into an unprivileged container, Docker inside (2026-12-17)
+
+Kit's container (CT 102) shares the host's NVIDIA driver: the host runs the full 580.178.04 driver with its kernel module, the container installs the same version's libraries only, and Proxmox `--devN` entries pass in the four GPU devices. Docker in the container uses the NVIDIA container toolkit with `no-cgroups`. Steps in [new-kit-host.md](new-kit-host.md).
+
+- Trade-off: the host and container driver versions must be upgraded together, and the host owns the GPU, so no VM can have it.
+- Set aside: passing the GPU through to a VM (more memory overhead on a 15 GB host, and the card is tied to one guest); hand-written `lxc.cgroup2` lines (break if the `nvidia-uvm` major number changes at boot).
+- To undo: remove the `devN` lines from CT 102 and the NVIDIA files from `/etc/modules-load.d` and `/etc/udev/rules.d`.
+
 ## Gotchas
 
-- **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it.
+- **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it. `nvidia-smi` showing "CUDA Version: 13.0" is the driver's ceiling, not a reason to use CUDA 13.
+- **Driver installers:** the host gets the full install (`--dkms --kernel-module-type=proprietary`); `--no-kernel-modules` is only ever run inside the container.
 - **Camera placement matters more than resolution:** overhead, looking straight down, with even light. An angled monitor webcam can't read resistor bands.
 - **Claude refusals:** a response can end with `stop_reason: "refusal"`. Kit turns this into the `claude_refused` reason and has the server-side fallback turned on.
 

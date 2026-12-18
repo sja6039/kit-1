@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-17):** server has `/ask` with Claude (M1-01, M1-03), history (M1-04), camera-frame fitting (M2-01) and the first tools (M2-03); some in review. Desktop: see the README.
+> **Status (2026-12-17):** server has `/ask` with Claude, history, camera-frame fitting (M2-01), the first tools (M2-03), safety notes (M2-07) and timers (M2-09); desktop records with the hotkey and shows answers and history (M1-05).
 
 ## Tree
 
@@ -25,6 +25,7 @@ kit-1/
         app.py              # builds the HTTP app and wires routes
         ask.py              # POST /ask: request checks, then speech, then the assistant
         auth.py             # the shared client token
+        history.py          # GET and DELETE /history
         errors.py           # one JSON shape for every error
         uploads.py          # audio and image checks (pure)
       assistant/
@@ -32,26 +33,34 @@ kit-1/
         prompt.py           # the system prompt ("How Kit should talk")
         pricing.py          # dollars from token usage, per model
         budget.py           # this month's spend, kept in data/budget.json
+        recording.py        # saves every answered question to history
       tools/                # one file per tool, plus base.py (Tool, Toolbox, URL checks) and kit.py (Kit's toolbox)
       evals/                # scoring for test sets that measure Kit against the PRD
       speech/               # (M1-02) Whisper transcription and the local voice model
-      storage/              # (M1-04) SQLite: history and project notes (only module that touches the database)
+      storage/              # SQLite: the only module that touches the database
+        database.py         # opens data/kit.db and runs schema migrations in order
+        history.py          # save, list and search, delete all
       vision/               # pure, no I/O
         sizing.py           # the size Claude processes an image at; scaling boxes back
         frames.py           # decode a frame, fit it, build the image block
       tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
     Dockerfile              # (stage 1, when the server first runs on the GPU host)
-    data/                   # runtime data: budget.json now, the SQLite database from M1-04; git-ignored
+    data/                   # runtime data: kit.db (SQLite) and budget.json; git-ignored
   desktop/                  # Tauri app for Windows
     package.json            # scripts: typecheck, lint, format, test, build
     src/                    # React UI
-      App.tsx               # the screen's layout
+      App.tsx               # setup until the server is known, then the bench
       theme/                # the one home for colors and type (style C), plus a contrast check
+      bench/                # the main screen and the question state (a tested reducer)
+      audio/                # microphone recording and WAV encoding (16 kHz mono)
+      ptt/                  # the push-to-talk hotkey
+      api/                  # client for the Kit server
+      settings/             # server address and token; the setup screen
+      history/              # the history panel
       actions/              # (M2-04) one file per action handler, plus registry.ts
-      api/                  # (M1-05) client for the Kit server
       video/                # (M2-02) live camera feed, question frame, box overlay
-    src-tauri/              # Rust: window now, global hotkey from M1-05
+    src-tauri/              # Rust: the window and the global-shortcut plugin; nothing else
       tauri.conf.json       # window, security policy (CSP), bundle
       capabilities/         # what the web app may ask Rust to do; core only for now
   docs/                     # one doc per job (see README Guides)
