@@ -141,7 +141,7 @@ Sam wants Kit to keep growing. Ideas to consider after these features (each need
 | Audio | Headset mic in, headset out |
 | Camera | Sam's existing webcam to start; checked for reading small parts in M0-03 |
 | GPU | Titan Xp (Pascal, 12 GB): CUDA 12 builds; nothing that needs a newer GPU |
-| Homelab | Container size not settled yet; plan for 16 GB RAM and 4 cores until Sam checks the host |
+| Homelab | Kit container: 8 GB RAM plus 2 GB swap, 4 cores (the host has about 15.5 GB free; set 2026-12-16) |
 | Network | Server listens on the home network only; every request needs the shared client token |
 | Secrets | The Claude API key and client token live in `.env` on the server (and the token on the desktop); never in Git, logs or docs |
 | Spend | Development and testing stay under **$20 / month** of Claude API use |
@@ -202,4 +202,4 @@ Build with the default; Sam can change it later.
 | Snapshot size sent to Claude | Largest size Claude processes without resizing (2576 px long edge); revisit after measuring cost |
 | Claude effort level | `low`; raise per question type if answers are weak |
 | Voice for spoken replies | A clear English voice from the local voice model; Sam chooses when F-5 lands |
-| Kit container size | 16 GB RAM, 4 cores, 50 GB disk |
+| Kit container size | 8 GB RAM + 2 GB swap, 4 cores, 50 GB disk (Sam, 2026-12-16) |

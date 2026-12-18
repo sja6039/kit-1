@@ -14,6 +14,7 @@ A voice and vision assistant for an electronics desk: you ask out loud, it looks
 | Call the Kit server (from the desktop app or a script) | [docs/calling-kit.md](docs/calling-kit.md) |
 | Find my way around the code, or add a tool | [docs/repo-layout.md](docs/repo-layout.md) |
 | Make a change and open a PR | [docs/contributing.md](docs/contributing.md) |
+| Set up the homelab host and Kit's GPU container | [docs/new-kit-host.md](docs/new-kit-host.md) |
 
 ## How it works
 
@@ -102,7 +103,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Project notebook | Planned | Planned |
 | History | Saved and searchable (`GET /history`) | History panel with search |
 
-Known gaps (2026-12-16): the homelab has no GPU container or Docker yet (M0-01). The app uses Tauri's default icon until Kit has its own. The desktop app hasn't run on Windows yet (built and tested in CI only).
+
 
 ## Contributing
 

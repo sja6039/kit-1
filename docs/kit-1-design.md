@@ -287,6 +287,13 @@ Sam is new to electronics, so a risk must stand out from the answer, not hide in
 
 Single-syllable wake words trigger falsely and get missed. The hotkey stays the main way to talk to Kit.
 
+### Decision: Kit's container gets 8 GB of RAM, not 16 (2026-12-16)
+
+The Proxmox host has about 15.5 GB free, so 16 GB wasn't possible. Whisper large-v3 runs in the Titan Xp's own 12 GB, so system RAM mostly holds the model while it loads (about 3 GB), Python, Docker and the voice model: about 5 to 6 GB at peak. 2 GB of swap absorbs a rare spike instead of the container being killed. An LXC memory setting is a ceiling, not a reservation, so the host keeps whatever Kit doesn't use.
+
+- Trade-off: less room for running a local detector (M4-05) alongside Whisper; measure then.
+- To undo: raise the container's memory in Proxmox; nothing in the code depends on it.
+
 ### Decision: feature branches into main; Sam merges (2026-12-16)
 
 There's no separate production environment yet, so one reviewed PR per ticket into `main` is enough.
@@ -295,9 +302,18 @@ There's no separate production environment yet, so one reviewed PR per ticket in
 - Set aside: Jupiter's feature → dev → main flow, until there's a deployed server worth protecting.
 - To undo: create `dev` from `main` and point feature PRs at it.
 
+### Decision: GPU shared into an unprivileged container, Docker inside (2026-12-17)
+
+Kit's container (CT 102) shares the host's NVIDIA driver: the host runs the full 580.178.04 driver with its kernel module, the container installs the same version's libraries only, and Proxmox `--devN` entries pass in the four GPU devices. Docker in the container uses the NVIDIA container toolkit with `no-cgroups`. Steps in [new-kit-host.md](new-kit-host.md).
+
+- Trade-off: the host and container driver versions must be upgraded together, and the host owns the GPU, so no VM can have it.
+- Set aside: passing the GPU through to a VM (more memory overhead on a 15 GB host, and the card is tied to one guest); hand-written `lxc.cgroup2` lines (break if the `nvidia-uvm` major number changes at boot).
+- To undo: remove the `devN` lines from CT 102 and the NVIDIA files from `/etc/modules-load.d` and `/etc/udev/rules.d`.
+
 ## Gotchas
 
-- **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it.
+- **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it. `nvidia-smi` showing "CUDA Version: 13.0" is the driver's ceiling, not a reason to use CUDA 13.
+- **Driver installers:** the host gets the full install (`--dkms --kernel-module-type=proprietary`); `--no-kernel-modules` is only ever run inside the container.
 - **Camera placement matters more than resolution:** overhead, looking straight down, with even light. An angled monitor webcam can't read resistor bands.
 - **Claude refusals:** a response can end with `stop_reason: "refusal"`. Kit turns this into the `claude_refused` reason and has the server-side fallback turned on.
 
