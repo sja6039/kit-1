@@ -92,7 +92,7 @@ npm install
 npm run tauri dev                      # opens the KIT-1 window
 ```
 
-On first run it asks for the server's address (like `192.168.1.50`; port 8700 is assumed) and the token (`KIT_CLIENT_TOKEN` from the server's `.env`), and checks both before saving. Then hold **Ctrl+Shift+Space**, speak, release. **H** opens history, **F11** toggles full screen, **SETUP** changes the server or deletes all history. Windows asks once whether KIT-1 may use the microphone.
+On first run it asks for the server's address (like `192.168.1.50`; port 8700 is assumed) and the token (`KIT_CLIENT_TOKEN` from the server's `.env`), and checks both before saving. Then hold **Ctrl+Shift+Space**, speak, release. **M** mutes or unmutes Kit's voice, **H** opens history, **F11** toggles full screen, **SETUP** changes the server or deletes all history. Windows asks once whether KIT-1 may use the microphone.
 
 ## Tests and checks
 
@@ -107,7 +107,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Tab panel beside the video (up to 6 pages); sources listed with the answer |
 | Live video | n/a (stays on the desktop) | Fills the main area; camera picker, on/off toggle, CAMERA ON indicator |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
-| Spoken replies | Planned | Planned |
+| Spoken replies | `POST /speak` (M2-05) | Speaks each answer sentence by sentence through the headset; mute with M |
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | Planned (M2-08) |
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Planned (M2-09 desktop part) |
 | Project notebook | Planned | Planned |
