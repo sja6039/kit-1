@@ -440,6 +440,17 @@ Timers live only in the app (PRD F-9). `timers/store.ts` is a plain store, not b
   - Times come from the server's clock (`fire_at`), so the two clocks must agree. Both use network time.
   - A Windows sleep delays a reminder until wake.
 
+### Decision: the notebook searches by words, and the current project lives in the database (2026-12-18)
+
+"What did I wire to pin 4?" shares only two words with the note "pin 4 is TX", so a plain text match on the question finds nothing. `search_notes` scores each note by how many of the query's words it contains, ignoring filler words like "what", "did" and "I", best first and then newest. It scores the newest 5,000 notes in Python, which is instant at home-notebook sizes and needs no full-text index.
+
+- The current project is one row in the database, so it survives restarts. Each question's `[Kit]` line names it, so Claude knows where a note will go without a tool call.
+- Project names match ignoring case and spacing. "Start" on an existing name reopens it rather than making a duplicate.
+- A note with no project open is refused, and Claude asks which project. Switching to an unknown name lists the real ones.
+- Kit's tools now run in a worker thread, because the notebook's SQLite calls block.
+- The `/notes` endpoints came with this ticket rather than M3-06, so the app panel only needs desktop work.
+- To revisit: SQLite FTS5 if notes ever number in the tens of thousands.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
