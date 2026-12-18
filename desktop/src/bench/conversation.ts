@@ -4,6 +4,7 @@
  */
 import type { AskReply, Source } from "../api/client";
 import { safeHttpsUrl } from "../tabs/tabs";
+import { safetyNote } from "./actions";
 
 export type Phase = "ready" | "listening" | "thinking";
 
@@ -12,7 +13,7 @@ export interface ConversationState {
   /** What Kit heard, for the last question. */
   transcript: string | null;
   /** Kit's answer to the last question. */
-  answer: { text: string; costUsd: number; sources: Source[] } | null;
+  answer: { text: string; costUsd: number; sources: Source[]; safety: string | null } | null;
   /** A message instead of an answer: not answered, or something went wrong. */
   notice: { message: string; tone: "info" | "error" } | null;
 }
@@ -53,6 +54,7 @@ export function conversationReducer(
             text: event.reply.text,
             costUsd: event.reply.cost_usd,
             sources: (event.reply.sources ?? []).filter((source) => safeHttpsUrl(source.url)),
+            safety: safetyNote(event.reply.actions),
           },
           notice: null,
         };

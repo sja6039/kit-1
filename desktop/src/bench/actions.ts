@@ -21,6 +21,19 @@ export function inRunOrder(actions: readonly Action[]): Action[] {
   ];
 }
 
+/** The answer's safety note (at most one is sent), trimmed and capped; null when there's none. */
+export function safetyNote(actions: readonly Action[]): string | null {
+  for (const action of actions) {
+    if (action.type !== "safety" || typeof action.message !== "string") continue;
+    const message = action.message.trim().slice(0, MAX_SAFETY_CHARACTERS);
+    if (message) return message;
+  }
+  return null;
+}
+
+/** One short sentence is asked for; this only stops a runaway message filling the screen. */
+const MAX_SAFETY_CHARACTERS = 300;
+
 /** The valid open_tab actions, at most two, in order. Anything else about them is dropped. */
 export function tabsToOpen(actions: readonly Action[]): OpenTab[] {
   const tabs: OpenTab[] = [];

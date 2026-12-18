@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Action } from "../api/client";
-import { inRunOrder, tabsToOpen } from "./actions";
+import { inRunOrder, safetyNote, tabsToOpen } from "./actions";
 
 describe("inRunOrder", () => {
   it("puts safety first and keeps the rest in order", () => {
@@ -31,5 +31,27 @@ describe("tabsToOpen", () => {
       { url: "https://a.example", title: "A" },
       { url: "https://b.example", title: "" },
     ]);
+  });
+});
+
+describe("safetyNote", () => {
+  it("returns the first safety message, trimmed", () => {
+    expect(
+      safetyNote([
+        { type: "open_tab", url: "https://example.com", title: "x" },
+        { type: "safety", message: "  Unplug it first: there's mains voltage inside.  " },
+      ]),
+    ).toBe("Unplug it first: there's mains voltage inside.");
+  });
+
+  it("is null without a usable note", () => {
+    expect(safetyNote([])).toBeNull();
+    expect(safetyNote([{ type: "safety", message: "   " }])).toBeNull();
+    expect(safetyNote([{ type: "safety", message: 42 }])).toBeNull();
+    expect(safetyNote([{ type: "safety" }])).toBeNull();
+  });
+
+  it("caps a runaway message", () => {
+    expect(safetyNote([{ type: "safety", message: "x".repeat(1000) }])?.length).toBe(300);
   });
 });
