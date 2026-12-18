@@ -64,6 +64,8 @@ kit-1/
       camera/               # live video, camera picker and on/off; grabs the question frame (memory only)
       tabs/                 # the tab panel: https-only tab state, native child webviews (host.ts)
       speech/               # speaking answers: sentence splitting, the play queue, mute
+      notes/                # the notes panel: list by project, search, edit, delete
+      testing/              # test helpers only (a KitClient whose calls all fail)
       timers/               # timers: the store (fires reminders), countdown list, close warning
       history/              # the history panel
       actions/              # (M2-04) one file per action handler, plus registry.ts
