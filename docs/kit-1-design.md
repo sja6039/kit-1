@@ -395,6 +395,15 @@ One `compose.yaml` at the repo root builds the server from a CUDA 12 image and g
 - Set aside: running from a uv environment directly in CT 102 (CUDA libraries would then be installed by hand on the container).
 - To undo: run `uv run --env-file ../.env kit-server` in `server/` with CUDA 12 and cuDNN 9 installed.
 
+### Decision: the question frame is a full-resolution JPEG, grabbed at release (2026-12-18)
+
+When the hotkey is released, the app draws the current video frame onto an in-memory canvas at the camera's own resolution (up to 1920x1080) and encodes it as JPEG at quality 0.9, about 200 to 500 KB. The server fits it for Claude (M2-01), so the app doesn't resize. Nothing is written to disk; the canvas and bytes are dropped after the request.
+
+- Trade-off: a 1080p frame takes a moment longer to upload than a small one, on a home network about 10 ms.
+- Set aside: resizing in the app (the server already does it, and scaling boxes back is simpler with one size); PNG (several times larger for camera images).
+- The video shows the whole frame (letterboxed if the screen shape differs), so what Sam sees is what Kit sees. Boxes (M3-03) will be drawn in the same frame coordinates.
+- The camera choice and on/off live in local storage, like the server settings.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

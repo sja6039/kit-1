@@ -59,6 +59,7 @@ kit-1/
       ptt/                  # the push-to-talk hotkey
       api/                  # client for the Kit server
       settings/             # server address and token; the setup screen
+      camera/               # live video, camera picker and on/off; grabs the question frame (memory only)
       history/              # the history panel
       actions/              # (M2-04) one file per action handler, plus registry.ts
       video/                # (M2-02) live camera feed, question frame, box overlay
