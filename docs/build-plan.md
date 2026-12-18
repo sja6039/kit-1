@@ -3,7 +3,6 @@
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
 
-
 ## Stage 0: Setup
 
 M0-01 needs the Proxmox host or `sudo`, so Sam does it; Claude writes [new-kit-host.md](new-kit-host.md) (a how-to) alongside, and checks each result from inside the container.

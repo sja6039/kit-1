@@ -1,0 +1,210 @@
+/**
+ * Kit's main screen: status line, video well (M2-02), the last question and answer, and the
+ * push-to-talk state. Holding the hotkey records; releasing sends the question.
+ */
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
+import { createClient, KitError } from "../api/client";
+import { startRecording, type Recording } from "../audio/recorder";
+import { MAX_RECORDING_SECONDS } from "../audio/wav";
+import { HistoryPanel } from "../history/HistoryPanel";
+import { HOTKEY_LABEL, usePushToTalk } from "../ptt/hotkey";
+import type { Settings } from "../settings/settings";
+import { conversationReducer, initialConversation } from "./conversation";
+
+/** One ID per app run: groups follow-up questions (F-6). Restarting the app starts fresh. */
+const SESSION_ID = crypto.randomUUID();
+const HEALTH_EVERY_MS = 15_000;
+
+type ServerState = "checking" | "connected" | "unreachable";
+
+export function Bench({
+  settings,
+  onOpenSettings,
+}: {
+  settings: Settings;
+  onOpenSettings: () => void;
+}) {
+  const client = useMemo(() => createClient(settings), [settings]);
+  const [state, dispatch] = useReducer(conversationReducer, initialConversation);
+  const [server, setServer] = useState<ServerState>("checking");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [listeningSeconds, setListeningSeconds] = useState(0);
+  const recording = useRef<Promise<Recording> | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    const check = () => {
+      client
+        .health()
+        .then(() => {
+          if (current) setServer("connected");
+        })
+        .catch(() => {
+          if (current) setServer("unreachable");
+        });
+    };
+    check();
+    const timer = setInterval(check, HEALTH_EVERY_MS);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [client]);
+
+  function press() {
+    if (state.phase !== "ready") return;
+    setListeningSeconds(0);
+    dispatch({ type: "pressed" });
+    const started = startRecording();
+    recording.current = started;
+    started.catch(() => {
+      recording.current = null;
+      dispatch({
+        type: "failed",
+        message: "Can't use the microphone. Check the headset is plugged in and Kit may use it.",
+      });
+    });
+  }
+
+  async function release() {
+    if (state.phase !== "listening" || !recording.current) return;
+    dispatch({ type: "released" });
+    const pending = recording.current;
+    recording.current = null;
+    try {
+      const wav = await (await pending).stop();
+      dispatch({ type: "replied", reply: await client.ask(wav, SESSION_ID) });
+    } catch (problem) {
+      dispatch({
+        type: "failed",
+        message: problem instanceof KitError ? problem.message : "Recording failed. Ask again.",
+      });
+    }
+  }
+
+  usePushToTalk(press, () => void release());
+  const stopAtLimit = useEffectEvent(() => void release());
+
+  // Count the seconds while listening, and stop just before the server's 60-second limit.
+  useEffect(() => {
+    if (state.phase !== "listening") return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      setListeningSeconds(seconds);
+      if (seconds >= MAX_RECORDING_SECONDS) stopAtLimit();
+    }, 250);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [state.phase]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement) return;
+      if (event.key === "F11") {
+        event.preventDefault();
+        void toggleFullscreen();
+      } else if (event.key === "h" || event.key === "H") {
+        setHistoryOpen((open) => !open);
+      } else if (event.key === "Escape") {
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  return (
+    <div className="app">
+      <header className="status-line">
+        <h1 className="wordmark">KIT-1</h1>
+        <span className="mono muted">BENCH ASSISTANT</span>
+        <span className={`mono status ${server === "connected" ? "ok" : "muted"}`}>
+          {server === "connected"
+            ? "● SERVER CONNECTED"
+            : server === "checking"
+              ? "CONNECTING…"
+              : "○ SERVER NOT REACHABLE"}
+        </span>
+        <button
+          className="button mono"
+          type="button"
+          onClick={() => {
+            setHistoryOpen((open) => !open);
+          }}
+        >
+          HISTORY (H)
+        </button>
+        <button className="button mono" type="button" onClick={onOpenSettings}>
+          SETUP
+        </button>
+      </header>
+
+      <div className="bench">
+        <main className="video-well">
+          <p className="mono muted">Live video arrives with ticket M2-02.</p>
+        </main>
+
+        <section className="answer-column" aria-live="polite">
+          {state.transcript && (
+            <>
+              <h2 className="mono label">YOU ASKED</h2>
+              <p className="transcript">{state.transcript}</p>
+            </>
+          )}
+          {state.answer && (
+            <>
+              <h2 className="mono label">KIT</h2>
+              <p className="answer-text">{state.answer.text}</p>
+              <p className="mono muted cost">${state.answer.costUsd.toFixed(3)}</p>
+            </>
+          )}
+          {state.notice && (
+            <p
+              className={`notice ${state.notice.tone}`}
+              role={state.notice.tone === "error" ? "alert" : undefined}
+            >
+              {state.notice.message}
+            </p>
+          )}
+          {!state.transcript && !state.answer && !state.notice && (
+            <p className="mono muted">ASK KIT ANYTHING ABOUT YOUR BENCH.</p>
+          )}
+        </section>
+
+        {historyOpen && (
+          <HistoryPanel
+            client={client}
+            onClose={() => {
+              setHistoryOpen(false);
+            }}
+          />
+        )}
+      </div>
+
+      <footer className={`mono footer phase-${state.phase}`}>
+        {state.phase === "listening"
+          ? `● LISTENING ${String(listeningSeconds)}s — RELEASE TO ASK`
+          : state.phase === "thinking"
+            ? "THINKING…"
+            : `HOLD ${HOTKEY_LABEL} TO TALK · F11 FULL SCREEN`}
+      </footer>
+    </div>
+  );
+}
+
+async function toggleFullscreen(): Promise<void> {
+  if (isTauri()) {
+    const window = getCurrentWindow();
+    await window.setFullscreen(!(await window.isFullscreen()));
+  } else if (document.fullscreenElement) {
+    await document.exitFullscreen();
+  } else {
+    await document.documentElement.requestFullscreen();
+  }
+}

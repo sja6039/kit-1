@@ -16,11 +16,12 @@
         "width": 1280,
         "height": 800,
         "minWidth": 960,
-        "minHeight": 600
+        "minHeight": 600,
+        "maximized": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://*:8700 https://*:8700; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }
   },
   "bundle": {

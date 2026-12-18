@@ -1,21 +1,39 @@
-/**
- * Kit's screen. For now a placeholder in the final layout's frame: the status line, the video
- * well and the footer. Each area fills in with its ticket (see docs/build-plan.md).
- */
+/** Kit's screen: setup until the app knows its server, then the bench. */
+import { useState } from "react";
+import { Bench } from "./bench/Bench";
+import { Setup } from "./settings/Setup";
+import { loadSettings, saveSettings, type Settings } from "./settings/settings";
+
 export default function App() {
+  const [settings, setSettings] = useState<Settings | null>(() => loadSettings());
+  const [editing, setEditing] = useState(false);
+
+  if (!settings || editing) {
+    return (
+      <Setup
+        initial={settings}
+        onSave={(saved) => {
+          saveSettings(saved);
+          setSettings(saved);
+          setEditing(false);
+        }}
+        onCancel={
+          settings
+            ? () => {
+                setEditing(false);
+              }
+            : undefined
+        }
+      />
+    );
+  }
   return (
-    <div className="app">
-      <header className="status-line">
-        <h1 className="wordmark">KIT-1</h1>
-        <span className="mono muted">BENCH ASSISTANT</span>
-        <span className="mono muted status">SERVER NOT CONNECTED</span>
-      </header>
-
-      <main className="video-well">
-        <p className="mono muted">Live video arrives with ticket M2-02.</p>
-      </main>
-
-      <footer className="mono muted footer">HOLD CTRL+SHIFT+SPACE TO TALK (M1-05)</footer>
-    </div>
+    <Bench
+      key={`${settings.serverUrl} ${settings.token}`}
+      settings={settings}
+      onOpenSettings={() => {
+        setEditing(true);
+      }}
+    />
   );
 }

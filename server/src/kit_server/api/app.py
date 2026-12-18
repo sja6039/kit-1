@@ -3,11 +3,17 @@
 from typing import Literal, TypedDict
 
 from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from kit_server.api.ask import Assistant, Transcriber, ask_router
 from kit_server.api.auth import require_token
 from kit_server.api.errors import install_error_handlers
 from kit_server.api.history import HistoryReader, history_router
+
+# Where the desktop app's pages come from: Tauri on Windows, Tauri elsewhere, and the Vite dev
+# server. Browsers send these as `Origin`; only these may call Kit from a web page. The token
+# is still required; this only lets the app's own page read the replies.
+APP_ORIGINS = ("http://tauri.localhost", "tauri://localhost", "http://localhost:1420")
 
 
 class Health(TypedDict):
@@ -26,6 +32,13 @@ def create_app(
     """Create the Kit HTTP app. `version` is reported by /health so deploys can be checked."""
     app = FastAPI(title="KIT-1 server", version=version)
     install_error_handlers(app)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(APP_ORIGINS),
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Authorization"],
+        max_age=600,
+    )
 
     @app.get("/health")
     def health() -> Health:  # pyright: ignore[reportUnusedFunction]  # registered by decorator
