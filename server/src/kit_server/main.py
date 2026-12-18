@@ -15,6 +15,7 @@ from kit_server.settings import Settings
 from kit_server.speech.voice import PiperVoiceModel, Speaker, VoiceConfig
 from kit_server.speech.whisper import FasterWhisperModel, WhisperConfig, WhisperTranscriber
 from kit_server.storage.history import HistoryStore
+from kit_server.storage.notebook import NotebookStore
 from kit_server.tools.kit import make_kit_toolbox
 
 # A spoken question shouldn't wait longer than this for Claude; one retry on a blip.
@@ -44,6 +45,7 @@ def run() -> None:
         PiperVoiceModel(VoiceConfig(voice=settings.voice, model_dir=settings.model_dir))
     )
     history = HistoryStore(settings.data_dir / "kit.db")
+    notebook = NotebookStore(settings.data_dir / "kit.db")
     claude = ClaudeAssistant(
         anthropic.AsyncAnthropic(
             api_key=settings.anthropic_api_key,
@@ -56,7 +58,7 @@ def run() -> None:
             timezone=settings.timezone,
         ),
         BudgetLedger(settings.data_dir / "budget.json", settings.monthly_budget_usd),
-        make_kit_toolbox(),
+        make_kit_toolbox(notebook),
     )
     assistant = RecordingAssistant(claude, history)
     app = create_app(
@@ -66,6 +68,7 @@ def run() -> None:
         assistant=assistant,
         history=history,
         speaker=speaker,
+        notebook=notebook,
     )
     uvicorn.run(app, host=settings.host, port=settings.port)
 

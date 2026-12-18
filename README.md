@@ -110,7 +110,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Spoken replies | `POST /speak` with Piper (units spelled out) | Speaks each answer sentence by sentence through the headset; mute with M |
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | A ⚠ SAFETY box above the answer, spoken before it |
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Countdown list, reminders shown and spoken, sent with each question, warns before closing |
-| Project notebook | Planned | Planned |
+| Project notebook | Start and switch projects, note and search by voice; `/notes` and `/projects` | Planned (M3-06) |
 | History | Saved and searchable (`GET /history`) | History panel with search |
 
 Known gaps (2026-12-17): the server runs on the dev container until it's started in the Kit container with `docker compose` ([docs/new-kit-host.md](docs/new-kit-host.md#7-run-the-kit-server)). The app uses Tauri's default icon until Kit has its own.

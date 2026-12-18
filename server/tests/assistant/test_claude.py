@@ -19,6 +19,7 @@ from kit_server.assistant.claude import (
     ClaudeConfig,
 )
 from kit_server.assistant.prompt import SYSTEM_PROMPT
+from kit_server.storage.notebook import NotebookStore
 from kit_server.tools.base import Toolbox
 from kit_server.tools.find_datasheet import make_find_datasheet
 from kit_server.tools.flag_safety import make_flag_safety
@@ -454,3 +455,15 @@ async def test_set_timer_becomes_a_utc_action(tmp_path: Path) -> None:
     (action,) = result.actions
     assert isinstance(action, SetTimerAction)
     assert action.fire_at == datetime(2026, 12, 17, 19, 10, tzinfo=UTC)
+
+
+async def test_the_current_project_is_in_the_kit_line(tmp_path: Path) -> None:
+    notebook = NotebookStore(tmp_path / "kit.db")
+    notebook.start_project("LED cube")  # made up (CLAUDE.md rule 2)
+    fake = FakeClaude(message())
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox(notebook))
+
+    await assistant.ask(QUESTION)
+
+    context = fake.bodies[0]["messages"][0]["content"][0]["text"]
+    assert context.endswith("\nCurrent project: LED cube.")

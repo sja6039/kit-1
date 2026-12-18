@@ -2,7 +2,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kit_server.api.app import create_app
-from tests.fakes import TEST_TOKEN, FakeAssistant, FakeHistory, FakeSpeaker, FakeTranscriber
+from tests.fakes import (
+    TEST_TOKEN,
+    FakeAssistant,
+    FakeHistory,
+    FakeNotebook,
+    FakeSpeaker,
+    FakeTranscriber,
+)
 
 
 def test_health_reports_ok_and_the_version_without_a_token() -> None:
@@ -14,6 +21,7 @@ def test_health_reports_ok_and_the_version_without_a_token() -> None:
             assistant=FakeAssistant(),
             history=FakeHistory(),
             speaker=FakeSpeaker(),
+            notebook=FakeNotebook(),
         )
     )
 
@@ -32,6 +40,7 @@ def make_client() -> TestClient:
             assistant=FakeAssistant(),
             history=FakeHistory(),
             speaker=FakeSpeaker(),
+            notebook=FakeNotebook(),
         )
     )
 
