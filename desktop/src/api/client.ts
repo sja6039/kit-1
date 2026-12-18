@@ -72,12 +72,16 @@ export class KitError extends Error {
 /** A question can take a while: speech recognition plus Claude, with one retry. */
 const ASK_TIMEOUT_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 10_000;
+/** A sentence takes well under a second to make; this only catches a stuck server. */
+const SPEAK_TIMEOUT_MS = 15_000;
 
 export interface KitClient {
   health(): Promise<{ status: "ok"; version: string }>;
   ask(wav: Uint8Array, sessionId: string, extras?: AskExtras): Promise<AskReply>;
   history(options?: { q?: string; before?: number | null; limit?: number }): Promise<HistoryPage>;
   deleteHistory(): Promise<void>;
+  /** Kit saying `text`, as WAV bytes (POST /speak). One sentence at a time works best. */
+  speak(text: string, signal?: AbortSignal): Promise<ArrayBuffer>;
 }
 
 export function createClient(options: {
@@ -88,14 +92,19 @@ export function createClient(options: {
   const { serverUrl, token } = options;
   const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
 
-  async function call(path: string, init: RequestInit & { timeoutMs?: number }): Promise<Response> {
+  async function call(
+    path: string,
+    init: RequestInit & { timeoutMs?: number; cancel?: AbortSignal },
+  ): Promise<Response> {
     let response: Response;
+    const timeout = AbortSignal.timeout(init.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     try {
       response = await doFetch(`${serverUrl}${path}`, {
         ...init,
-        signal: AbortSignal.timeout(init.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+        signal: init.cancel ? AbortSignal.any([timeout, init.cancel]) : timeout,
       });
     } catch (error) {
+      if (init.cancel?.aborted) throw new KitError("Cancelled.", 0, "cancelled");
       if (error instanceof DOMException && error.name === "TimeoutError") {
         throw new KitError("The Kit server took too long to reply. Ask again.", 0, "timeout");
       }
@@ -152,6 +161,17 @@ export function createClient(options: {
 
     async deleteHistory() {
       await call("/history", { method: "DELETE", headers: authorized });
+    },
+
+    async speak(text, signal) {
+      const response = await call("/speak", {
+        method: "POST",
+        headers: { ...authorized, "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+        timeoutMs: SPEAK_TIMEOUT_MS,
+        cancel: signal,
+      });
+      return response.arrayBuffer();
     },
   };
 }

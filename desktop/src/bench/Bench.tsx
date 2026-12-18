@@ -12,6 +12,9 @@ import { MAX_RECORDING_SECONDS } from "../audio/wav";
 import { HistoryPanel } from "../history/HistoryPanel";
 import { HOTKEY_LABEL, usePushToTalk } from "../ptt/hotkey";
 import type { Settings } from "../settings/settings";
+import { loadMuted, saveMuted } from "../speech/mute";
+import { SpeechQueue, webAudioPlayer } from "../speech/queue";
+import { sentences } from "../speech/sentences";
 import { TabPanel } from "../tabs/TabPanel";
 import { tauriTabHost } from "../tabs/host";
 import { initialTabs, tabsReducer } from "../tabs/tabs";
@@ -39,6 +42,13 @@ export function Bench({
   const [server, setServer] = useState<ServerState>("checking");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [listeningSeconds, setListeningSeconds] = useState(0);
+  const [muted, setMuted] = useState(() => loadMuted());
+  /** Seconds from the answer appearing to Kit's voice starting (PRD F-5: under 1.5). */
+  const [voiceDelay, setVoiceDelay] = useState<number | null>(null);
+  const speech = useMemo(
+    () => new SpeechQueue((text, signal) => client.speak(text, signal), webAudioPlayer()),
+    [client],
+  );
   const recording = useRef<Promise<Recording> | null>(null);
   const videoWell = useRef<VideoWellHandle>(null);
 
@@ -62,8 +72,38 @@ export function Bench({
     };
   }, [client]);
 
+  // Leaving the bench (setup screen, new server) stops Kit mid-sentence.
+  useEffect(
+    () => () => {
+      speech.stop();
+    },
+    [speech],
+  );
+
+  function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    saveMuted(next);
+    if (next) speech.stop();
+  }
+
+  function speakAnswer(lines: string[]) {
+    setVoiceDelay(null);
+    if (muted || lines.length === 0) return;
+    const shownAt = performance.now();
+    void speech.say(lines, {
+      onStart: () => {
+        setVoiceDelay((performance.now() - shownAt) / 1000);
+      },
+      onError: () => {
+        // The answer is on screen; a failed voice isn't worth interrupting for.
+      },
+    });
+  }
+
   function press() {
     if (state.phase !== "ready") return;
+    speech.stop(); // a new question cuts Kit off
     setListeningSeconds(0);
     dispatch({ type: "pressed" });
     const started = startRecording();
@@ -90,6 +130,7 @@ export function Bench({
       const reply = await client.ask(wav, SESSION_ID, { image });
       dispatch({ type: "replied", reply });
       if (reply.answered) {
+        speakAnswer(sentences(reply.text));
         for (const tab of tabsToOpen(reply.actions)) dispatchTabs({ type: "open", ...tab });
       }
     } catch (problem) {
@@ -117,12 +158,16 @@ export function Bench({
     };
   }, [state.phase]);
 
+  const toggleMuteFromKey = useEffectEvent(toggleMute);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return;
       if (event.key === "F11") {
         event.preventDefault();
         void toggleFullscreen();
+      } else if (event.key === "m" || event.key === "M") {
+        toggleMuteFromKey();
       } else if (event.key === "h" || event.key === "H") {
         setHistoryOpen((open) => !open);
       } else if (event.key === "Escape") {
@@ -147,6 +192,14 @@ export function Bench({
               ? "CONNECTING…"
               : "○ SERVER NOT REACHABLE"}
         </span>
+        <button
+          className={`button mono ${muted ? "muted-on" : ""}`}
+          type="button"
+          aria-pressed={muted}
+          onClick={toggleMute}
+        >
+          {muted ? "MUTED (M)" : "VOICE ON (M)"}
+        </button>
         <button
           className="button mono"
           type="button"
@@ -200,7 +253,10 @@ export function Bench({
                   </ul>
                 </>
               )}
-              <p className="mono muted cost">${state.answer.costUsd.toFixed(3)}</p>
+              <p className="mono muted cost">
+                ${state.answer.costUsd.toFixed(3)}
+                {voiceDelay !== null && ` · VOICE IN ${voiceDelay.toFixed(2)}s`}
+              </p>
             </>
           )}
           {state.notice && (

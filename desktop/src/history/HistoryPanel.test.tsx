@@ -13,6 +13,7 @@ function fakeClient(pages: Record<string, HistoryPage>) {
     health: () => Promise.resolve({ status: "ok", version: "0" }),
     ask: () => Promise.reject(new Error("not used")),
     deleteHistory: () => Promise.resolve(),
+    speak: () => Promise.reject(new Error("not used")),
     history: (options = {}) => {
       asked.push(options);
       const key = `${options.q ?? ""}|${String(options.before ?? "")}`;

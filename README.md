@@ -92,7 +92,7 @@ npm install
 npm run tauri dev                      # opens the KIT-1 window
 ```
 
-On first run it asks for the server's address (like `192.168.1.50`; port 8700 is assumed) and the token (`KIT_CLIENT_TOKEN` from the server's `.env`), and checks both before saving. Then hold **Ctrl+Shift+Space**, speak, release. **H** opens history, **F11** toggles full screen, **SETUP** changes the server or deletes all history. Windows asks once whether KIT-1 may use the microphone.
+On first run it asks for the server's address (like `192.168.1.50`; port 8700 is assumed) and the token (`KIT_CLIENT_TOKEN` from the server's `.env`), and checks both before saving. Then hold **Ctrl+Shift+Space**, speak, release. **M** mutes or unmutes Kit's voice, **H** opens history, **F11** toggles full screen, **SETUP** changes the server or deletes all history. Windows asks once whether KIT-1 may use the microphone.
 
 ## Tests and checks
 

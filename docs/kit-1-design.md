@@ -416,6 +416,17 @@ A tab is a real browser pane (a Tauri child webview, from the `unstable` feature
 - Set aside: an "open in your browser" button (needs a plugin that launches programs, which CLAUDE.md rule 6 keeps out).
 - In a plain browser (`npm run dev`), tabs fall back to sandboxed iframes.
 
+### Decision: the app speaks answers sentence by sentence, with Web Audio (2026-12-18)
+
+`speech/` splits the answer into sentences and asks `/speak` for the first one. While it plays, the app fetches the next, so speech starts after one sentence is made (about 0.25 s, M2-05) instead of after the whole answer.
+
+- A new question, mute or leaving the bench stops Kit mid-sentence and cancels the pending request.
+- Audio plays through Web Audio to the default output (Sam's headset). Nothing is kept: each WAV is decoded, played and dropped (CLAUDE.md rule 2).
+- Mute (M, or the VOICE button) is remembered in `localStorage` as `kit.muted`.
+- If speech fails the answer is still on screen, so the app doesn't interrupt with an error.
+- The answer line shows `VOICE IN 0.4s`: the time from the text appearing to the first sound, for M2-06's 1.5 s check.
+- Trade-off: a sentence is the unit, so a pause between sentences is possible on a slow server. Not heard on the dev box; revisit if it is in CT 102.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
