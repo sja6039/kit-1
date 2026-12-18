@@ -56,6 +56,8 @@ export interface HistoryPage {
 export interface AskExtras {
   /** The camera frame at hotkey release, as JPEG bytes; left out when the camera is off. */
   image?: Uint8Array | null;
+  /** The running timers as JSON `[{id, label, fire_at}]`, so Kit can list or cancel them. */
+  timers?: string;
 }
 
 export class KitError extends Error {
@@ -137,6 +139,7 @@ export function createClient(options: {
           "snapshot.jpg",
         );
       }
+      if (extras.timers !== undefined) form.append("timers", extras.timers);
       const response = await call("/ask", {
         method: "POST",
         headers: authorized,

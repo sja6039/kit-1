@@ -18,6 +18,8 @@ import { sentences } from "../speech/sentences";
 import { TabPanel } from "../tabs/TabPanel";
 import { tauriTabHost } from "../tabs/host";
 import { initialTabs, tabsReducer } from "../tabs/tabs";
+import { TimerList } from "../timers/TimerList";
+import type { TimerStore } from "../timers/store";
 import { safetyNote, tabsToOpen } from "./actions";
 import { conversationReducer, initialConversation } from "./conversation";
 
@@ -29,9 +31,11 @@ type ServerState = "checking" | "connected" | "unreachable";
 
 export function Bench({
   settings,
+  timers,
   onOpenSettings,
 }: {
   settings: Settings;
+  timers: TimerStore;
   onOpenSettings: () => void;
 }) {
   const client = useMemo(() => createClient(settings), [settings]);
@@ -78,6 +82,18 @@ export function Bench({
       speech.stop();
     },
     [speech],
+  );
+
+  // A reminder is spoken when it fires (PRD F-9). Muted, Kit only shows it (F-5).
+  const speakReminder = useEffectEvent((label: string) => {
+    if (!muted) void speech.say([`Reminder: ${label}`]);
+  });
+  useEffect(
+    () =>
+      timers.onFire((reminder) => {
+        speakReminder(reminder.label);
+      }),
+    [timers],
   );
 
   function toggleMute() {
@@ -127,9 +143,10 @@ export function Bench({
     try {
       const wav = await (await pending).stop();
       const image = await frame;
-      const reply = await client.ask(wav, SESSION_ID, { image });
+      const reply = await client.ask(wav, SESSION_ID, { image, timers: timers.askField() });
       dispatch({ type: "replied", reply });
       if (reply.answered) {
+        timers.apply(reply.actions);
         // The safety note is heard first (PRD F-8), then the answer.
         const note = safetyNote(reply.actions);
         speakAnswer([...(note ? [note] : []), ...sentences(reply.text)]);
@@ -224,6 +241,7 @@ export function Bench({
         )}
 
         <section className="answer-column" aria-live="polite">
+          <TimerList timers={timers} />
           {state.transcript && (
             <>
               <h2 className="mono label">YOU ASKED</h2>

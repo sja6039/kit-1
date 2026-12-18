@@ -428,6 +428,18 @@ A tab is a real browser pane (a Tauri child webview, from the `unstable` feature
 - The answer line shows `VOICE IN 0.4s`: the time from the text appearing to the first sound, for M2-06's 1.5 s check.
 - Trade-off: a sentence is the unit, so a pause between sentences is possible on a slow server. Not heard on the dev box; revisit if it is in CT 102.
 
+### Decision: timers live in a store owned by App, and closing asks first (2026-12-18)
+
+Timers live only in the app (PRD F-9). `timers/store.ts` is a plain store, not bench state, so a timer keeps running and fires while the setup screen is open.
+
+- **Firing:** one `setTimeout` for the soonest timer, re-armed on every change. A due timer becomes a reminder on screen until dismissed, and is spoken as "Reminder: …" through `/speak` unless muted (F-5: muted, Kit only shows text).
+- **Sending:** the running timers go with every question as the `timers` field (`[]` when none), so "what timers are running?" and "cancel the glue timer" work.
+- **Closing:** while any timer runs, closing the window is held and an in-app box asks "KEEP KIT OPEN" or "CLOSE ANYWAY". This needs `core:window:allow-destroy`: with a close listener, Tauri leaves closing to the page. With no timers, Kit closes at once.
+- **Trade-offs:**
+  - A reminder that fires while the setup screen is open is shown but not spoken, because nothing on that screen can speak.
+  - Times come from the server's clock (`fire_at`), so the two clocks must agree. Both use network time.
+  - A Windows sleep delays a reminder until wake.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
