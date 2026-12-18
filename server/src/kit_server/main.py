@@ -10,8 +10,10 @@ import uvicorn
 from kit_server.api.app import create_app
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.claude import ClaudeAssistant, ClaudeConfig
+from kit_server.assistant.recording import RecordingAssistant
 from kit_server.placeholders import PlaceholderTranscriber
 from kit_server.settings import Settings
+from kit_server.storage.history import HistoryStore
 from kit_server.tools.kit import make_kit_toolbox
 
 # A spoken question shouldn't wait longer than this for Claude; one retry on a blip.
@@ -22,7 +24,8 @@ CLAUDE_MAX_RETRIES = 1
 def run() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = Settings.from_env(os.environ)
-    assistant = ClaudeAssistant(
+    history = HistoryStore(settings.data_dir / "kit.db")
+    claude = ClaudeAssistant(
         anthropic.AsyncAnthropic(
             api_key=settings.anthropic_api_key,
             timeout=CLAUDE_TIMEOUT,
@@ -32,11 +35,13 @@ def run() -> None:
         BudgetLedger(settings.data_dir / "budget.json", settings.monthly_budget_usd),
         make_kit_toolbox(),
     )
+    assistant = RecordingAssistant(claude, history)
     app = create_app(
         version=version("kit-server"),
         client_token=settings.client_token,
         transcriber=PlaceholderTranscriber(),  # Whisper in M1-02
         assistant=assistant,
+        history=history,
     )
     uvicorn.run(app, host=settings.host, port=settings.port)
 

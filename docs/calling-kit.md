@@ -2,7 +2,7 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03) with camera frames (M2-01) and tools that open datasheets and pages, plus web search (M2-03). Speech recognition isn't connected until M1-02, so for now every spoken question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/speak`, `/notes` and `/track` come with later tickets.
+> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), and Claude answers (M1-03) with camera frames (M2-01) and tools that open datasheets and pages, plus web search (M2-03). Speech recognition isn't connected until M1-02, so for now every spoken question gets `no_speech`; to try Claude with a typed question, use `scripts/ask_claude.py` (README). `/history` works (M1-04); `/speak`, `/notes` and `/track` come with later tickets.
 
 ## Endpoint and auth
 
@@ -10,6 +10,7 @@ How the desktop app (or a script) asks Kit a question, and what comes back, plus
 - Header `Authorization: Bearer <token>`, where the token is `KIT_CLIENT_TOKEN` from the server's `.env`
 - The token must be at least 32 characters; the server won't start without one. Make one with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`
 - The token is checked before the request body is read, so a request without it costs nothing
+- Web pages may call the server only from the desktop app's own origins (`http://tauri.localhost`, `tauri://localhost`) and the dev server (`http://localhost:1420`); scripts and curl aren't affected
 - Never put the token in a URL or a log line. A leaked token lets anyone on the network spend the API budget; change it on both machines if that happens.
 
 ## Request
@@ -77,11 +78,34 @@ All need the same `Authorization` header.
 | Endpoint | Does | Returns |
 |---|---|---|
 | `POST /speak` | Turns `{"text": "…"}` into speech with the local voice model | `audio/wav` |
-| `GET /history?q=…` | Past questions and answers, newest first; `q` searches them | JSON list of `{asked_at, transcript, text}` |
+| `GET /history` | Past questions and answers, newest first; see [History](#history) | `{items, next_before}` |
 | `DELETE /history` | Deletes all history | 204 |
 | `GET /notes?project=…&q=…` | Project notes, optionally searched | JSON list of `{id, project, text, noted_at}` |
 | `PATCH /notes/{id}` | Changes a note's `text` | The note |
 | `DELETE /notes/{id}` | Deletes one note | 204 |
+
+## History
+
+Every answered question is saved on the server, text only: what Kit heard and what it answered. Unanswered questions (any `reason`) aren't saved.
+
+`GET /history` takes these query parameters, all optional:
+
+| Parameter | Rules | Does |
+|---|---|---|
+| `q` | Up to 200 characters | Keeps entries whose question or answer contains it, ignoring case (`resist` finds "resistor") |
+| `limit` | 1 to 200; default 50 | Entries per page |
+| `before` | An entry `id` | Starts after that entry: pass the last page's `next_before` |
+
+```json
+{
+  "items": [
+    {"id": 42, "asked_at": "2026-12-16T18:10:00Z", "transcript": "Kit, what's Ohm's law?", "text": "V = IR. ..."}
+  ],
+  "next_before": null
+}
+```
+
+`next_before` is null on the last page. `asked_at` is UTC. `DELETE /history` removes every entry and returns 204; the text is overwritten in the database file, not just hidden.
 
 ## Tracking boxes on live video (`/track`)
 

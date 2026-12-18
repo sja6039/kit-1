@@ -14,8 +14,8 @@ export const theme = {
     danger: "#ff6b4a", // safety callouts and risk boxes only, so they always stand out
   },
   font: {
-    // IBM Plex is bundled locally in M1-05 (the CSP blocks font CDNs); until then these
-    // fall back to the system's own condensed and monospace faces.
+    // IBM Plex is bundled with the app from @fontsource (the CSP blocks font CDNs); the
+    // fallbacks only matter if a font file fails to load.
     body: "'IBM Plex Sans Condensed', 'Segoe UI', system-ui, sans-serif",
     mono: "'IBM Plex Mono', Consolas, ui-monospace, monospace",
   },
