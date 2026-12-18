@@ -1,11 +1,16 @@
+import base64
+import io
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
 import pytest
+from PIL import Image
 
 from kit_server.answers import Answered, NotAnswered, Reason
 from kit_server.api.ask import Question
+from kit_server.api.uploads import ImageKind
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.claude import (
     FALLBACK_BETA,
@@ -62,7 +67,9 @@ async def test_sends_model_effort_prompt_and_fallbacks(tmp_path: Path) -> None:
     assert body["model"] == "claude-opus-5-5"
     assert body["output_config"] == {"effort": "low"}
     assert body["system"] == SYSTEM_PROMPT
-    assert body["messages"] == [{"role": "user", "content": "Kit, what's Ohm's law?"}]
+    assert body["messages"] == [
+        {"role": "user", "content": [{"type": "text", "text": "Kit, what's Ohm's law?"}]}
+    ]
     assert body["fallbacks"] == "default"
     assert "thinking" not in body  # always on for Opus 5.5; sending "disabled" is a 400
     assert FALLBACK_BETA in fake.requests[0].headers["anthropic-beta"]
@@ -187,3 +194,39 @@ async def test_a_runaway_loop_stops(tmp_path: Path) -> None:
     assert isinstance(result, NotAnswered)
     assert result.reason == Reason.CLAUDE_UNAVAILABLE
     assert len(fake.requests) == MAX_TURNS
+
+
+def frame(size: tuple[int, int]) -> bytes:
+    """A synthetic camera frame (CLAUDE.md rule 2: never real photos)."""
+    output = io.BytesIO()
+    Image.new("RGB", size, "green").save(output, format="JPEG")
+    return output.getvalue()
+
+
+async def test_a_camera_frame_is_resized_and_sent_before_the_question(tmp_path: Path) -> None:
+    fake = FakeClaude(message())
+    assistant, _ = make(fake, tmp_path)
+
+    await assistant.ask(replace(QUESTION, image=frame((3840, 2160)), image_kind=ImageKind.JPEG))
+
+    image_block, text_block = fake.bodies[0]["messages"][0]["content"]
+    assert image_block["type"] == "image"
+    assert image_block["transformations"] == {"oversized_image": "error"}
+    with Image.open(io.BytesIO(base64.b64decode(image_block["source"]["data"]))) as sent:
+        assert sent.size == (2576, 1449)
+    assert text_block == {"type": "text", "text": "Kit, what's Ohm's law?"}
+
+
+async def test_an_undecodable_frame_is_image_unreadable_without_calling_claude(
+    tmp_path: Path,
+) -> None:
+    fake = FakeClaude()
+    assistant, ledger = make(fake, tmp_path)
+    corrupt = b"\xff\xd8\xff\xe0" + b"\x00" * 64  # a JPEG signature with nothing behind it
+
+    result = await assistant.ask(replace(QUESTION, image=corrupt, image_kind=ImageKind.JPEG))
+
+    assert isinstance(result, NotAnswered)
+    assert result.reason == Reason.IMAGE_UNREADABLE
+    assert fake.requests == []
+    assert await ledger.spent_usd() == 0

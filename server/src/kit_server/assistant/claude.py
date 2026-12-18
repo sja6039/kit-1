@@ -15,12 +15,14 @@ from anthropic.types.beta import (
     BetaMessageParam,
     BetaToolResultBlockParam,
 )
+from fastapi.concurrency import run_in_threadpool
 
 from kit_server.answers import Answered, NotAnswered, Reason
 from kit_server.api.ask import Question
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.pricing import cost_usd
 from kit_server.assistant.prompt import SYSTEM_PROMPT
+from kit_server.vision.frames import FrameUnreadableError, fit_frame
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +61,23 @@ class ClaudeAssistant:
                 ),
             )
 
-        # Images join in M2-01, after they're resized (CLAUDE.md rule 5).
-        messages: list[BetaMessageParam] = [{"role": "user", "content": question.transcript}]
+        content: list[BetaContentBlockParam] = []
+        if question.image is not None:
+            # Resized to exactly what Claude accepts, so its boxes are in known pixels
+            # (CLAUDE.md rule 5). Decoding is CPU work; keep it off the event loop.
+            try:
+                frame = await run_in_threadpool(fit_frame, question.image)
+            except FrameUnreadableError:
+                return NotAnswered(
+                    reason=Reason.IMAGE_UNREADABLE,
+                    message=(
+                        "I couldn't read the camera frame. Ask again, or turn the camera off "
+                        "and ask without it."
+                    ),
+                )
+            content.append(frame.image_block())
+        content.append({"type": "text", "text": question.transcript})
+        messages: list[BetaMessageParam] = [{"role": "user", "content": content}]
         total_cost = 0.0
 
         for _turn in range(MAX_TURNS):

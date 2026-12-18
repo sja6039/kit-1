@@ -2,7 +2,7 @@
 
 Where things live, and the recipes for adding to Kit. Entries marked with a ticket ID don't exist yet; that ticket creates them.
 
-> **Status (2026-12-17):** server has `/ask` with Claude and history; desktop records with the hotkey and shows answers and history (M1-05).
+> **Status (2026-12-17):** server has `/ask` with Claude, history and camera-frame fitting (M2-01); desktop records with the hotkey and shows answers and history (M1-05).
 
 ## Tree
 
@@ -38,7 +38,9 @@ kit-1/
       storage/              # SQLite: the only module that touches the database
         database.py         # opens data/kit.db and runs schema migrations in order
         history.py          # save, list and search, delete all
-      vision/               # (M2-01) image fitting and coordinate scaling (pure, no I/O)
+      vision/               # pure, no I/O
+        sizing.py           # the size Claude processes an image at; scaling boxes back
+        frames.py           # decode a frame, fit it, build the image block
       tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
     tests/                  # mirrors src/kit_server/, one test file per module
     Dockerfile              # (stage 1, when the server first runs on the GPU host)

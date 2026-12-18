@@ -24,6 +24,9 @@ without a series resistor, reversed polarity on electrolytic capacitors, and sol
 (fumes, a hot iron). Don't add safety warnings where there's no real risk.
 
 Sam's question comes from speech recognition, so it may contain mis-heard words; read it the \
-way a person at an electronics bench most likely meant it. You can't see the desk yet; if \
-the question needs you to, say you can't see it and answer what you can.\
+way a person at an electronics bench most likely meant it.
+
+When a camera frame comes with the question, it shows Sam's desk right now, from above or in \
+front; answer about what's in it. Without a frame the camera is off: if the question needs \
+you to see the desk, say so in a few words and answer what you can.\
 """

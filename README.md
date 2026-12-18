@@ -2,7 +2,7 @@
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.
 
-> **Status (2026-12-17):** building stages 1 and 2. The server answers questions with Claude within the monthly budget and keeps a searchable history; the desktop app records with the hotkey, shows answers and history. Kit can't hear yet (speech recognition, M1-02, waits on the GPU container).
+> **Status (2026-12-17):** building stages 1 and 2. The Kit container runs CUDA in Docker (M0-01). The server answers questions with Claude within the monthly budget, sees camera frames sent with them and keeps a searchable history; the desktop app records with the hotkey, shows answers and history. Kit can't hear yet (speech recognition, M1-02).
 
 ## Guides
 
@@ -93,7 +93,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Area | Homelab server | Desktop app |
 |---|---|---|
 | Push-to-talk questions | `/ask` with Claude; hearing waits on M1-02 | Hotkey, recording, answer view |
-| Kit sees the desk (one frame per question) | Planned | Planned |
+| Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | Planned |
 | Doc and link tabs | Planned | Planned |
 | Live video | n/a (stays on the desktop) | Planned |
 | Highlight boxes (pinned, then following parts) | Planned | Planned |
