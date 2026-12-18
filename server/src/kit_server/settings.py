@@ -41,6 +41,9 @@ WHISPER_DEVICES = ("auto", "cuda", "cpu")
 DEFAULT_WHISPER_DEVICE = "auto"
 DEFAULT_WHISPER_COMPUTE_TYPE = "int8"
 
+# Piper voice for spoken replies (M2-05); Sam picks the final one (PRD open question).
+DEFAULT_VOICE = "en_US-lessac-medium"
+
 # Relative to where the server starts (server/ locally, /app in Docker). Git-ignored.
 DEFAULT_DATA_DIR = "data"
 
@@ -64,6 +67,7 @@ class Settings:
     whisper_device: str
     whisper_compute_type: str
     model_dir: Path
+    voice: str
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "Settings":
@@ -83,6 +87,7 @@ class Settings:
             whisper_compute_type=env.get("KIT_WHISPER_COMPUTE_TYPE", "").strip()
             or DEFAULT_WHISPER_COMPUTE_TYPE,
             model_dir=Path(env.get("KIT_MODEL_DIR", "").strip() or DEFAULT_DATA_DIR + "/models"),
+            voice=env.get("KIT_VOICE", "").strip() or DEFAULT_VOICE,
         )
 
     def __repr__(self) -> str:
@@ -95,7 +100,7 @@ class Settings:
             f"timezone={self.timezone.key!r}, whisper_model={self.whisper_model!r}, "
             f"whisper_device={self.whisper_device!r}, "
             f"whisper_compute_type={self.whisper_compute_type!r}, "
-            f"model_dir={str(self.model_dir)!r})"
+            f"model_dir={str(self.model_dir)!r}, voice={self.voice!r})"
         )
 
 
