@@ -5,6 +5,7 @@ import wave
 
 from kit_server.answers import Answered, NotAnswered
 from kit_server.api.ask import Question
+from kit_server.storage.history import HistoryEntry
 
 # Made-up, long enough to pass the settings check; never used anywhere real.
 TEST_TOKEN = "test-token-0123456789-abcdefghijklmnop"  # noqa: S105  # made up
@@ -49,3 +50,17 @@ class FakeAssistant:
     async def ask(self, question: Question) -> Answered | NotAnswered:
         self.questions.append(question)
         return self.result
+
+
+class FakeHistory:
+    def __init__(self) -> None:
+        self.deleted = 0
+
+    def list(
+        self, *, query: str | None = None, limit: int = 50, before: int | None = None
+    ) -> list[HistoryEntry]:
+        return []
+
+    def delete_all(self) -> int:
+        self.deleted += 1
+        return 0

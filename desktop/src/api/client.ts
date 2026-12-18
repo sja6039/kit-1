@@ -1,0 +1,166 @@
+/**
+ * The Kit server's HTTP API, as in docs/calling-kit.md. Every call except /health sends the
+ * shared token. Errors become a KitError with a message written for Sam at the desk.
+ */
+
+export type Reason =
+  | "no_speech"
+  | "audio_unreadable"
+  | "image_unreadable"
+  | "budget_reached"
+  | "claude_refused"
+  | "claude_unavailable";
+
+/** Action handlers arrive with later tickets (M2-04 onward); unknown types are ignored. */
+export interface Action {
+  type: string;
+  [field: string]: unknown;
+}
+
+export interface Answered {
+  answered: true;
+  transcript: string;
+  text: string;
+  actions: Action[];
+  cost_usd: number;
+}
+
+export interface NotAnswered {
+  answered: false;
+  reason: Reason;
+  message: string;
+}
+
+export type AskReply = Answered | NotAnswered;
+
+export interface HistoryItem {
+  id: number;
+  asked_at: string;
+  transcript: string;
+  text: string;
+}
+
+export interface HistoryPage {
+  items: HistoryItem[];
+  next_before: number | null;
+}
+
+export class KitError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "KitError";
+  }
+}
+
+/** A question can take a while: speech recognition plus Claude, with one retry. */
+const ASK_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+export interface KitClient {
+  health(): Promise<{ status: "ok"; version: string }>;
+  ask(wav: Uint8Array, sessionId: string): Promise<AskReply>;
+  history(options?: { q?: string; before?: number | null; limit?: number }): Promise<HistoryPage>;
+  deleteHistory(): Promise<void>;
+}
+
+export function createClient(options: {
+  serverUrl: string;
+  token: string;
+  fetch?: typeof fetch;
+}): KitClient {
+  const { serverUrl, token } = options;
+  const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+
+  async function call(path: string, init: RequestInit & { timeoutMs?: number }): Promise<Response> {
+    let response: Response;
+    try {
+      response = await doFetch(`${serverUrl}${path}`, {
+        ...init,
+        signal: AbortSignal.timeout(init.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "TimeoutError") {
+        throw new KitError("The Kit server took too long to reply. Ask again.", 0, "timeout");
+      }
+      throw new KitError(
+        `Can't reach the Kit server at ${serverUrl}. Check it's running and the address is right.`,
+        0,
+        "unreachable",
+      );
+    }
+    if (!response.ok) throw await errorFrom(response);
+    return response;
+  }
+
+  const authorized = { Authorization: `Bearer ${token}` };
+
+  return {
+    async health() {
+      const response = await call("/health", { method: "GET" });
+      return (await response.json()) as { status: "ok"; version: string };
+    },
+
+    async ask(wav, sessionId) {
+      const form = new FormData();
+      form.append("audio", new Blob([wav as BlobPart], { type: "audio/wav" }), "question.wav");
+      form.append("session_id", sessionId);
+      const response = await call("/ask", {
+        method: "POST",
+        headers: authorized,
+        body: form,
+        timeoutMs: ASK_TIMEOUT_MS,
+      });
+      const reply: unknown = await response.json();
+      if (!isAskReply(reply))
+        throw new KitError("The Kit server sent a reply this app doesn't understand.", 200);
+      return reply;
+    },
+
+    async history({ q, before, limit } = {}) {
+      const params = new URLSearchParams();
+      if (q?.trim()) params.set("q", q.trim());
+      if (before) params.set("before", String(before));
+      if (limit) params.set("limit", String(limit));
+      const query = params.size ? `?${params.toString()}` : "";
+      const response = await call(`/history${query}`, { method: "GET", headers: authorized });
+      return (await response.json()) as HistoryPage;
+    },
+
+    async deleteHistory() {
+      await call("/history", { method: "DELETE", headers: authorized });
+    },
+  };
+}
+
+function isAskReply(value: unknown): value is AskReply {
+  if (typeof value !== "object" || value === null || !("answered" in value)) return false;
+  if (value.answered === true) {
+    return "text" in value && typeof value.text === "string" && "transcript" in value;
+  }
+  return value.answered === false && "message" in value && typeof value.message === "string";
+}
+
+async function errorFrom(response: Response): Promise<KitError> {
+  let body: { error?: string; message?: string } = {};
+  try {
+    body = (await response.json()) as typeof body;
+  } catch {
+    // Not JSON (a proxy page, say); fall through to the generic message.
+  }
+  if (response.status === 401) {
+    return new KitError(
+      "The Kit server didn't accept this app's token. Check it matches KIT_CLIENT_TOKEN in the server's .env.",
+      401,
+      "unauthorized",
+    );
+  }
+  return new KitError(
+    body.message ?? `The Kit server replied with an error (${String(response.status)}).`,
+    response.status,
+    body.error,
+  );
+}
