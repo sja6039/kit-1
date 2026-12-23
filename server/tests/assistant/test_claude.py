@@ -510,3 +510,15 @@ async def test_highlight_without_a_frame_is_an_error_for_claude(tmp_path: Path) 
     assert isinstance(result, Answered)
     assert result.actions == []
     assert fake.bodies[1]["messages"][2]["content"][0]["is_error"] is True
+
+
+async def test_the_current_project_is_in_the_kit_line(tmp_path: Path) -> None:
+    notebook = NotebookStore(tmp_path / "kit.db")
+    notebook.start_project("LED cube")  # made up (CLAUDE.md rule 2)
+    fake = FakeClaude(message())
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox(notebook))
+
+    await assistant.ask(QUESTION)
+
+    context = fake.bodies[0]["messages"][0]["content"][0]["text"]
+    assert context.endswith("Camera: off, no image.\nCurrent project: LED cube.")

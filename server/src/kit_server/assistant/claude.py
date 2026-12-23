@@ -124,7 +124,10 @@ class ClaudeAssistant:
             frame=FrameGeometry(sent=frame.sent, original=frame.original) if frame else None,
         )
         # Per-question facts go in the message, not the system prompt, which stays stable.
-        content: list[BetaContentBlockParam] = [{"type": "text", "text": _context(situation)}]
+        context = _context(situation)
+        if self._toolbox.context is not None:
+            context += "\n" + await run_in_threadpool(self._toolbox.context)
+        content: list[BetaContentBlockParam] = [{"type": "text", "text": context}]
         if frame is not None:
             content.append(frame.image_block())
         content.append({"type": "text", "text": question.transcript})

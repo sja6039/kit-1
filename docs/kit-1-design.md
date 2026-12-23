@@ -448,6 +448,25 @@ Anthropic's vision-coordinates guide says Claude places boxes most accurately as
 - Without a frame the tool returns an error telling Claude to describe the spot instead. The prompt says to box only parts it can see, not guess.
 - Accuracy is measured by M3-01 and M3-04 (80% target). If it falls short, the guide suggests cropping to the region and sending the crop, before the local detector (M4-05).
 
+### Decision: boxes are pinned to the captured frame's size and placed with the contain maths (2026-12-18)
+
+The server sends boxes in pixels of the frame the app sent. The app keeps that frame's size from the moment of capture (`captureFrame` now returns `{jpeg, width, height}`), so boxes stay right if the camera's resolution changes before the answer arrives.
+
+- `overlay/boxes.ts`'s `placeBoxes` maps frame pixels onto the video well. The video uses `object-fit: contain`, so it's scaled to fit and centred, with bars at the sides or top and bottom.
+- The well's size is followed with a ResizeObserver, so boxes stay on their parts through window resizes, F11 and tabs opening.
+- Boxes are pinned: they don't follow parts yet (M4-01 and M4-02). They clear on the next question, CLEAR BOXES or Esc, and are hidden while the camera is off.
+
+### Decision: the notebook searches by words, and the current project lives in the database (2026-12-18)
+
+"What did I wire to pin 4?" shares only two words with the note "pin 4 is TX", so a plain text match on the question finds nothing. `search_notes` scores each note by how many of the query's words it contains, ignoring filler words like "what", "did" and "I", best first and then newest. It scores the newest 5,000 notes in Python, which is instant at home-notebook sizes and needs no full-text index.
+
+- The current project is one row in the database, so it survives restarts. Each question's `[Kit]` line names it, so Claude knows where a note will go without a tool call.
+- Project names match ignoring case and spacing. "Start" on an existing name reopens it rather than making a duplicate.
+- A note with no project open is refused, and Claude asks which project. Switching to an unknown name lists the real ones.
+- Kit's tools now run in a worker thread, because the notebook's SQLite calls block.
+- The `/notes` endpoints came with this ticket rather than M3-06, so the app panel only needs desktop work.
+- To revisit: SQLite FTS5 if notes ever number in the tens of thousands.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

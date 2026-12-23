@@ -5,6 +5,7 @@ from kit_server.tools.base import Toolbox
 from kit_server.tools.find_datasheet import make_find_datasheet
 from kit_server.tools.flag_safety import make_flag_safety
 from kit_server.tools.highlight import make_highlight
+from kit_server.tools.notebook import make_notebook_tools, notebook_context
 from kit_server.tools.open_tab import make_open_tab
 from kit_server.tools.timers import make_cancel_timer, make_set_timer
 
