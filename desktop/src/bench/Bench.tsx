@@ -11,6 +11,7 @@ import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
 import { highlightBoxes, type PinnedBoxes } from "../overlay/boxes";
 import { MAX_RECORDING_SECONDS } from "../audio/wav";
 import { HistoryPanel } from "../history/HistoryPanel";
+import { NotesPanel } from "../notes/NotesPanel";
 import { HOTKEY_LABEL, usePushToTalk } from "../ptt/hotkey";
 import type { Settings } from "../settings/settings";
 import { loadMuted, saveMuted } from "../speech/mute";
@@ -45,7 +46,10 @@ export function Bench({
   // Native child webviews in the app; iframes in a plain browser (npm run dev).
   const tabHost = useMemo(() => (isTauri() ? tauriTabHost() : null), []);
   const [server, setServer] = useState<ServerState>("checking");
-  const [historyOpen, setHistoryOpen] = useState(false);
+  /** The side panel, if one is open: one at a time beside the answer. */
+  const [panel, setPanel] = useState<"history" | "notes" | null>(null);
+  /** Bumped after each answer, so the notes panel picks up a note Kit just added. */
+  const [answers, setAnswers] = useState(0);
   const [listeningSeconds, setListeningSeconds] = useState(0);
   /** Kit's boxes from the last answer, until the next question or CLEAR BOXES (PRD F-4). */
   const [pinned, setPinned] = useState<PinnedBoxes | null>(null);
@@ -152,6 +156,7 @@ export function Bench({
         timers: timers.askField(),
       });
       dispatch({ type: "replied", reply });
+      setAnswers((count) => count + 1);
       if (reply.answered) {
         timers.apply(reply.actions);
         const boxes = highlightBoxes(reply.actions);
@@ -193,16 +198,27 @@ export function Bench({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return;
+      // Typing in a search box or editing a note isn't a shortcut.
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      ) {
+        if (event.key === "Escape") setPanel(null);
+        return;
+      }
       if (event.key === "F11") {
         event.preventDefault();
         void toggleFullscreen();
       } else if (event.key === "m" || event.key === "M") {
         toggleMuteFromKey();
       } else if (event.key === "h" || event.key === "H") {
-        setHistoryOpen((open) => !open);
+        setPanel((open) => (open === "history" ? null : "history"));
+      } else if (event.key === "n" || event.key === "N") {
+        setPanel((open) => (open === "notes" ? null : "notes"));
       } else if (event.key === "Escape") {
-        setHistoryOpen(false);
+        setPanel(null);
         setPinned(null);
       }
     };
@@ -235,11 +251,22 @@ export function Bench({
         <button
           className="button mono"
           type="button"
+          aria-pressed={panel === "history"}
           onClick={() => {
-            setHistoryOpen((open) => !open);
+            setPanel((open) => (open === "history" ? null : "history"));
           }}
         >
           HISTORY (H)
+        </button>
+        <button
+          className="button mono"
+          type="button"
+          aria-pressed={panel === "notes"}
+          onClick={() => {
+            setPanel((open) => (open === "notes" ? null : "notes"));
+          }}
+        >
+          NOTES (N)
         </button>
         <button className="button mono" type="button" onClick={onOpenSettings}>
           SETUP
@@ -256,7 +283,7 @@ export function Bench({
         />
 
         {tabs.tabs.length > 0 && (
-          <TabPanel state={tabs} dispatch={dispatchTabs} host={tabHost} covered={historyOpen} />
+          <TabPanel state={tabs} dispatch={dispatchTabs} host={tabHost} covered={panel !== null} />
         )}
 
         <section className="answer-column" aria-live="polite">
@@ -317,11 +344,20 @@ export function Bench({
           )}
         </section>
 
-        {historyOpen && (
+        {panel === "history" && (
           <HistoryPanel
             client={client}
             onClose={() => {
-              setHistoryOpen(false);
+              setPanel(null);
+            }}
+          />
+        )}
+        {panel === "notes" && (
+          <NotesPanel
+            client={client}
+            version={answers}
+            onClose={() => {
+              setPanel(null);
             }}
           />
         )}

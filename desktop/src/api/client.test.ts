@@ -196,3 +196,32 @@ describe("speak", () => {
     await expect(speaking).rejects.toMatchObject({ code: "cancelled" });
   });
 });
+
+describe("notes", () => {
+  it("lists with filters, edits with JSON and deletes, all with the token", async () => {
+    const { fetch, calls } = fakeFetch((url, init) =>
+      init.method === "DELETE"
+        ? new Response(null, { status: 204 })
+        : json(url.includes("/projects") ? { names: [], current: null } : []),
+    );
+    const client = createClient({ serverUrl: "http://kit", token: TOKEN, fetch });
+
+    await client.projects();
+    await client.notes({ project: "LED cube", q: " pin " });
+    await client.notes();
+    await client.updateNote(7, "pin 4 is TX");
+    await client.deleteNote(7);
+
+    expect(calls.map((call) => `${call.init.method ?? ""} ${call.url}`)).toEqual([
+      "GET http://kit/projects",
+      "GET http://kit/notes?project=LED+cube&q=pin",
+      "GET http://kit/notes",
+      "PATCH http://kit/notes/7",
+      "DELETE http://kit/notes/7",
+    ]);
+    expect(calls[3].init.body).toBe(JSON.stringify({ text: "pin 4 is TX" }));
+    for (const call of calls) {
+      expect(new Headers(call.init.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
+    }
+  });
+});

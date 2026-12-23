@@ -458,6 +458,15 @@ body {
   gap: 8px;
 }
 
+/* --- Notes panel (M3-06): shares the history panel's column and look ---------------- */
+
+.note-edit {
+  width: 100%;
+  min-height: 5em;
+  resize: vertical;
+  font: inherit;
+}
+
 /* --- Kit's boxes on the video (M3-03) --------------------------------------------------- */
 
 .box-overlay {

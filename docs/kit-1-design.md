@@ -467,6 +467,15 @@ The server sends boxes in pixels of the frame the app sent. The app keeps that f
 - The `/notes` endpoints came with this ticket rather than M3-06, so the app panel only needs desktop work.
 - To revisit: SQLite FTS5 if notes ever number in the tens of thousands.
 
+### Decision: notes are fixed in a side panel, one panel at a time (2026-12-18)
+
+The notes panel (N) takes the history panel's column, and only one of them is open at a time, so the video and answer keep their space.
+
+- It opens on the current project, with ALL PROJECTS one click away.
+- Edits happen in place. Delete needs a second click ("YES, DELETE"), because a deleted note can't come back.
+- The panel reloads after each answer, so a note Kit just added appears without reopening.
+- Shortcut keys are ignored while typing in a text box or note, and Esc there closes the panel.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
