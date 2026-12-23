@@ -68,13 +68,17 @@ describe("captureFrame", () => {
     return { canvas: canvas as unknown as HTMLCanvasElement, drawn, raw: canvas };
   }
 
-  it("draws the frame at the camera's full size and returns JPEG bytes", async () => {
+  it("draws the frame at the camera's full size and returns JPEG bytes with the size", async () => {
     const { canvas, drawn, raw } = fakeCanvas(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
     const video = fakeVideo(1920, 1080);
 
-    const bytes = await captureFrame(video, () => canvas);
+    const frame = await captureFrame(video, () => canvas);
 
-    expect(bytes).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    expect(frame).toEqual({
+      jpeg: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      width: 1920,
+      height: 1080,
+    });
     expect([raw.width, raw.height]).toEqual([1920, 1080]);
     expect(drawn).toEqual([[video, 0, 0, 1920, 1080]]);
   });

@@ -92,3 +92,62 @@ describe("VideoWell", () => {
     expect(opened).toEqual(["gone", null]);
   });
 });
+
+describe("VideoWell boxes", () => {
+  // jsdom has no layout or ResizeObserver: report a 960x540 well once observed.
+  beforeEach(() => {
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        Object.defineProperty(target, "clientWidth", { value: 960, configurable: true });
+        Object.defineProperty(target, "clientHeight", { value: 540, configurable: true });
+        this.callback([], this);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+  });
+
+  const pinned = {
+    boxes: [
+      { label: "10 kΩ", x: 960, y: 540, w: 192, h: 108 },
+      { label: "pin 1", x: 0, y: 0, w: 100, h: 100 },
+    ],
+    frame: { width: 1920, height: 1080 },
+  };
+
+  it("draws labeled boxes over the video, scaled to the well", async () => {
+    render(<VideoWell media={fakeMedia().media} pinned={pinned} onClearBoxes={() => undefined} />);
+    await screen.findByText("● CAMERA ON");
+
+    const label = screen.getByText("10 kΩ");
+    const box = label.parentElement as HTMLElement;
+    expect([box.style.left, box.style.top, box.style.width, box.style.height]).toEqual([
+      "480px",
+      "270px",
+      "96px",
+      "54px",
+    ]);
+    // A box at the top edge keeps its label inside, where it can be seen.
+    expect(screen.getByText("pin 1").parentElement?.className).toContain("label-inside");
+  });
+
+  it("clears with the button, and shows nothing while the camera is off", async () => {
+    let cleared = 0;
+    render(
+      <VideoWell
+        media={fakeMedia().media}
+        pinned={pinned}
+        onClearBoxes={() => {
+          cleared += 1;
+        }}
+      />,
+    );
+    await screen.findByText("● CAMERA ON");
+    await userEvent.click(screen.getByRole("button", { name: "CLEAR BOXES" }));
+    expect(cleared).toBe(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "CAMERA OFF" }));
+    expect(screen.queryByText("10 kΩ")).toBeNull();
+  });
+});

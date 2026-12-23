@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from
 import { createClient, KitError } from "../api/client";
 import { startRecording, type Recording } from "../audio/recorder";
 import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
+import { highlightBoxes, type PinnedBoxes } from "../overlay/boxes";
 import { MAX_RECORDING_SECONDS } from "../audio/wav";
 import { HistoryPanel } from "../history/HistoryPanel";
 import { NotesPanel } from "../notes/NotesPanel";
@@ -50,6 +51,8 @@ export function Bench({
   /** Bumped after each answer, so the notes panel picks up a note Kit just added. */
   const [answers, setAnswers] = useState(0);
   const [listeningSeconds, setListeningSeconds] = useState(0);
+  /** Kit's boxes from the last answer, until the next question or CLEAR BOXES (PRD F-4). */
+  const [pinned, setPinned] = useState<PinnedBoxes | null>(null);
   const [muted, setMuted] = useState(() => loadMuted());
   /** Seconds from the answer appearing to Kit's voice starting (PRD F-5: under 1.5). */
   const [voiceDelay, setVoiceDelay] = useState<number | null>(null);
@@ -124,6 +127,7 @@ export function Bench({
   function press() {
     if (state.phase !== "ready") return;
     speech.stop(); // a new question cuts Kit off
+    setPinned(null); // and clears its boxes
     setListeningSeconds(0);
     dispatch({ type: "pressed" });
     const started = startRecording();
@@ -146,12 +150,20 @@ export function Bench({
     const frame = videoWell.current?.captureFrame().catch(() => null) ?? Promise.resolve(null);
     try {
       const wav = await (await pending).stop();
-      const image = await frame;
-      const reply = await client.ask(wav, SESSION_ID, { image, timers: timers.askField() });
+      const captured = await frame;
+      const reply = await client.ask(wav, SESSION_ID, {
+        image: captured?.jpeg ?? null,
+        timers: timers.askField(),
+      });
       dispatch({ type: "replied", reply });
       setAnswers((count) => count + 1);
       if (reply.answered) {
         timers.apply(reply.actions);
+        const boxes = highlightBoxes(reply.actions);
+        // Pinned to the frame they were drawn on, whose size we kept at capture.
+        if (captured && boxes.length > 0) {
+          setPinned({ boxes, frame: { width: captured.width, height: captured.height } });
+        }
         // The safety note is heard first (PRD F-8), then the answer.
         const note = safetyNote(reply.actions);
         speakAnswer([...(note ? [note] : []), ...sentences(reply.text)]);
@@ -207,6 +219,7 @@ export function Bench({
         setPanel((open) => (open === "notes" ? null : "notes"));
       } else if (event.key === "Escape") {
         setPanel(null);
+        setPinned(null);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -261,7 +274,13 @@ export function Bench({
       </header>
 
       <div className={`bench ${tabs.tabs.length > 0 ? "with-tabs" : ""}`}>
-        <VideoWell ref={videoWell} />
+        <VideoWell
+          ref={videoWell}
+          pinned={pinned}
+          onClearBoxes={() => {
+            setPinned(null);
+          }}
+        />
 
         {tabs.tabs.length > 0 && (
           <TabPanel state={tabs} dispatch={dispatchTabs} host={tabHost} covered={panel !== null} />

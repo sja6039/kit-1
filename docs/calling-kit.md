@@ -2,7 +2,7 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-17):** `/ask` checks requests, auth and reason codes as below (M1-01), transcribes the question with Whisper (M1-02), and Claude answers (M1-03) with camera frames (M2-01), tools that open datasheets and pages, plus web search (M2-03), safety notes (M2-07) and timers (M2-09, server side). `no_speech` now means Whisper heard no words. `/history` works (M1-04); `/speak`, `/notes` and `/track` come with later tickets.
+> **Status (2026-12-18):** `/ask` checks requests, auth and reason codes as below (M1-01), transcribes the question with Whisper (M1-02), and Claude answers (M1-03) with camera frames (M2-01), tools that open datasheets and pages, plus web search (M2-03), safety notes (M2-07) and timers (M2-09, server side). `no_speech` now means Whisper heard no words. `/history` (M1-04), `/speak` (M2-05) and `/notes` (M3-05) work; `/track` comes later.
 
 ## Endpoint and auth
 
@@ -63,7 +63,7 @@ The app carries these out in order. Box coordinates are pixels on the frame the 
 
 | `type` | Fields | What the app does |
 |---|---|---|
-| `highlight` | `boxes`: list of `{label, x, y, w, h}` | Draws labeled boxes on the live video; with `/track` open, they follow the parts |
+| `highlight` | `boxes`: 1 to 4 `{label, x, y, w, h}` in pixels of the frame the app sent (already scaled back from what Claude saw); labels up to 40 characters | Draws labeled boxes on the live video; with `/track` open, they follow the parts. At most one per answer, and only when a frame came with the question. |
 | `open_tab` | `url` (always `https://`), `title` | Opens the page in a new tab in the side panel. At most two per answer. |
 | `safety` | `message` | Shows a safety callout above the answer and speaks it first. At most one per answer. |
 | `set_timer` | `id`, `label`, `fire_at` (UTC time) | Starts a timer; when it fires, shows `label` and speaks it through `/speak`. The server makes the `id` (like `t-3fa2c1`); send it back in `timers` while the timer runs. At most 3 per answer. |
@@ -80,6 +80,7 @@ All need the same `Authorization` header.
 | `POST /speak` | Turns `{"text": "…"}` into speech with the local voice model | `audio/wav` |
 | `GET /history` | Past questions and answers, newest first; see [History](#history) | `{items, next_before}` |
 | `DELETE /history` | Deletes all history | 204 |
+| `GET /projects` | The notebook's projects and the current one; see [Notes](#notes) | `{names, current}` |
 | `GET /notes?project=…&q=…` | Project notes, optionally searched | JSON list of `{id, project, text, noted_at}` |
 | `PATCH /notes/{id}` | Changes a note's `text` | The note |
 | `DELETE /notes/{id}` | Deletes one note | 204 |
@@ -120,6 +121,21 @@ Every answered question is saved on the server, text only: what Kit heard and wh
 ```
 
 `next_before` is null on the last page. `asked_at` is UTC. `DELETE /history` removes every entry and returns 204; the text is overwritten in the database file, not just hidden.
+
+## Notes
+
+Kit keeps a notebook per project (PRD F-10). Claude starts and switches projects and adds notes through its tools when Sam asks; these endpoints let the app list, fix and delete them. Text only, and only in the server's database.
+
+- `GET /projects`: `{"names": ["Clock", "LED cube"], "current": "LED cube"}`, names in alphabetical order. `current` is null before Sam starts a project.
+- `GET /notes`: newest first, every note; at most 5,000. Optional `project` (exact name, ignoring case) and `q` (text the note contains, ignoring case, up to 200 characters).
+
+  ```json
+  [{"id": 7, "project": "LED cube", "text": "pin 4 is TX", "noted_at": "2026-12-15T23:10:00Z"}]
+  ```
+
+- `PATCH /notes/{id}` with `{"text": "…"}` (1 to 2000 characters, not blank; no other fields): returns the note. Its `noted_at` doesn't change.
+- `DELETE /notes/{id}`: 204; the text is overwritten in the database file.
+- A note that doesn't exist is a 404 `not_found` naming `id`.
 
 ## Tracking boxes on live video (`/track`)
 
@@ -163,6 +179,7 @@ Every error has the same JSON body. `field` names the request field (or `request
 |---|---|
 | `unauthorized` | 401 |
 | `bad_request` | 400 |
+| `not_found` | 404 (a note id that doesn't exist) |
 | `too_large` | 413 |
 | `server_error` | 500 (has `error_id` instead of `field`) |
 
