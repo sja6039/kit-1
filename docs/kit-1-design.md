@@ -440,6 +440,14 @@ Timers live only in the app (PRD F-9). `timers/store.ts` is a plain store, not b
   - Times come from the server's clock (`fire_at`), so the two clocks must agree. Both use network time.
   - A Windows sleep delays a reminder until wake.
 
+### Decision: Claude gives highlight boxes as corners on the image it saw (2026-12-18)
+
+Anthropic's vision-coordinates guide says Claude places boxes most accurately as absolute pixel corners `[x1, y1, x2, y2]` on the image it processed, not as normalized numbers. So the `highlight` tool takes corners in the pixels of the fitted image, and each question's `[Kit]` line gives that image's size ("Camera image: 2576x1449 pixels"). The server clamps each box to the image, scales it back to the camera frame with `vision/sizing.py`'s `scale_box`, and sends `{label, x, y, w, h}`, so the app draws boxes without knowing what Claude saw.
+
+- Limits: 1 to 4 boxes, one `highlight` per answer, labels up to 40 characters. More boxes would clutter the video.
+- Without a frame the tool returns an error telling Claude to describe the spot instead. The prompt says to box only parts it can see, not guess.
+- Accuracy is measured by M3-01 and M3-04 (80% target). If it falls short, the guide suggests cropping to the region and sending the crop, before the local detector (M4-05).
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

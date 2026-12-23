@@ -31,12 +31,21 @@ class ToolResult:
 
 
 @dataclass(frozen=True)
+class FrameGeometry:
+    """The camera frame that came with the question: Claude's boxes are in `sent` pixels."""
+
+    sent: tuple[int, int]  # the image Claude was sent (fitted to its limits)
+    original: tuple[int, int]  # the camera frame as the app showed it
+
+
+@dataclass(frozen=True)
 class Situation:
     """What a tool may need to know about the moment of the question."""
 
     now: datetime  # aware, UTC
     timezone: ZoneInfo  # Sam's, for "at 6 pm"
     timers: tuple[RunningTimer, ...] = ()  # running in the app when Sam asked
+    frame: FrameGeometry | None = None  # None when the camera was off
 
     @property
     def local_now(self) -> datetime:
