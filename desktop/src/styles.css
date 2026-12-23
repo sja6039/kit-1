@@ -457,3 +457,36 @@ body {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* --- Kit's boxes on the video (M3-03) --------------------------------------------------- */
+
+.box-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.kit-box {
+  position: absolute;
+  border: 3px solid var(--color-accent);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 60%);
+}
+
+.kit-box-label {
+  position: absolute;
+  bottom: 100%;
+  left: -3px;
+  margin-bottom: 2px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--color-background);
+  background: var(--color-accent);
+}
+
+.kit-box.label-inside .kit-box-label {
+  top: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0;
+}

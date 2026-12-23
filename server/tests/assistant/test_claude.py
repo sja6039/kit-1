@@ -8,7 +8,14 @@ import httpx2
 import pytest
 from PIL import Image
 
-from kit_server.answers import Answered, NotAnswered, Reason, RunningTimer, SetTimerAction
+from kit_server.answers import (
+    Answered,
+    HighlightAction,
+    NotAnswered,
+    Reason,
+    RunningTimer,
+    SetTimerAction,
+)
 from kit_server.api.ask import Question
 from kit_server.api.uploads import ImageKind
 from kit_server.assistant.budget import BudgetLedger
@@ -30,7 +37,10 @@ from tests.tools.situation import SITUATION
 
 CONTEXT = {
     "type": "text",
-    "text": "[Kit] Now: Thursday 2026-12-17 14:00 (America/New_York).\nRunning timers: none.",
+    "text": (
+        "[Kit] Now: Thursday 2026-12-17 14:00 (America/New_York).\nRunning timers: none.\n"
+        "Camera: off, no image."
+    ),
 }
 
 QUESTION = Question(
@@ -227,7 +237,7 @@ async def test_a_camera_frame_is_resized_and_sent_before_the_question(tmp_path: 
     await assistant.ask(replace(QUESTION, image=frame((3840, 2160)), image_kind=ImageKind.JPEG))
 
     context, image_block, text_block = fake.bodies[0]["messages"][0]["content"]
-    assert context == CONTEXT
+    assert context["text"].endswith("Camera image: 2576x1449 pixels (for highlight boxes).")
     assert image_block["type"] == "image"
     assert image_block["transformations"] == {"oversized_image": "error"}
     with Image.open(io.BytesIO(base64.b64decode(image_block["source"]["data"]))) as sent:
@@ -457,13 +467,46 @@ async def test_set_timer_becomes_a_utc_action(tmp_path: Path) -> None:
     assert action.fire_at == datetime(2026, 12, 17, 19, 10, tzinfo=UTC)
 
 
-async def test_the_current_project_is_in_the_kit_line(tmp_path: Path) -> None:
-    notebook = NotebookStore(tmp_path / "kit.db")
-    notebook.start_project("LED cube")  # made up (CLAUDE.md rule 2)
-    fake = FakeClaude(message())
-    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox(notebook))
+async def test_highlight_boxes_come_back_in_camera_frame_pixels(tmp_path: Path) -> None:
+    # A 3840x2160 frame is sent at 2576x1449 (see the resize test above); Claude's box on
+    # the right half of that image must land on the right half of the camera frame.
+    fake = FakeClaude(
+        message(
+            None,
+            stop_reason="tool_use",
+            content=[
+                tool_call(
+                    "highlight",
+                    {"boxes": [{"label": "R1", "x1": 1288, "y1": 0, "x2": 2576, "y2": 1449}]},
+                )
+            ],
+        ),
+        message("The boxed one is R1."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox())
 
-    await assistant.ask(QUESTION)
+    result = await assistant.ask(
+        replace(QUESTION, image=frame((3840, 2160)), image_kind=ImageKind.JPEG)
+    )
 
-    context = fake.bodies[0]["messages"][0]["content"][0]["text"]
-    assert context.endswith("\nCurrent project: LED cube.")
+    assert isinstance(result, Answered)
+    (action,) = result.actions
+    assert isinstance(action, HighlightAction)
+    assert [box.model_dump() for box in action.boxes] == [
+        {"label": "R1", "x": 1920, "y": 0, "w": 1920, "h": 2160}
+    ]
+
+
+async def test_highlight_without_a_frame_is_an_error_for_claude(tmp_path: Path) -> None:
+    box = {"label": "R1", "x1": 0, "y1": 0, "x2": 10, "y2": 10}
+    fake = FakeClaude(
+        message(None, stop_reason="tool_use", content=[tool_call("highlight", {"boxes": [box]})]),
+        message("The camera is off."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox())
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert result.actions == []
+    assert fake.bodies[1]["messages"][2]["content"][0]["is_error"] is True

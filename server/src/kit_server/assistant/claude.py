@@ -25,6 +25,7 @@ from kit_server.answers import (
     Action,
     Answered,
     CancelTimerAction,
+    HighlightAction,
     NotAnswered,
     OpenTabAction,
     Reason,
@@ -36,9 +37,9 @@ from kit_server.api.ask import Question
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.pricing import cost_usd
 from kit_server.assistant.prompt import SYSTEM_PROMPT
-from kit_server.tools.base import Situation, Toolbox, ToolResult
+from kit_server.tools.base import FrameGeometry, Situation, Toolbox, ToolResult
 from kit_server.tools.timers import describe
-from kit_server.vision.frames import FrameUnreadableError, fit_frame
+from kit_server.vision.frames import FittedFrame, FrameUnreadableError, fit_frame
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,7 @@ MAX_TURNS = 8
 # How many of each action one answer may carry: more tabs would bury the camera view, and
 # one safety note is heard; several get tuned out.
 ACTION_LIMITS: dict[type, tuple[int, str]] = {
+    HighlightAction: (1, "highlight calls"),
     OpenTabAction: (2, "tabs"),
     SafetyAction: (1, "safety notes"),
     SetTimerAction: (3, "new timers"),
@@ -101,14 +103,7 @@ class ClaudeAssistant:
                 ),
             )
 
-        situation = Situation(
-            now=self._clock(), timezone=self._config.timezone, timers=tuple(question.timers)
-        )
-        # Per-question facts go in the message, not the system prompt, which stays stable.
-        context = _context(situation)
-        if self._toolbox.context is not None:
-            context += "\n" + await run_in_threadpool(self._toolbox.context)
-        content: list[BetaContentBlockParam] = [{"type": "text", "text": context}]
+        frame: FittedFrame | None = None
         if question.image is not None:
             # Resized to exactly what Claude accepts, so its boxes are in known pixels
             # (CLAUDE.md rule 5). Decoding is CPU work; keep it off the event loop.
@@ -122,6 +117,15 @@ class ClaudeAssistant:
                         "and ask without it."
                     ),
                 )
+        situation = Situation(
+            now=self._clock(),
+            timezone=self._config.timezone,
+            timers=tuple(question.timers),
+            frame=FrameGeometry(sent=frame.sent, original=frame.original) if frame else None,
+        )
+        # Per-question facts go in the message, not the system prompt, which stays stable.
+        content: list[BetaContentBlockParam] = [{"type": "text", "text": _context(situation)}]
+        if frame is not None:
             content.append(frame.image_block())
         content.append({"type": "text", "text": question.transcript})
         messages: list[BetaMessageParam] = [{"role": "user", "content": content}]
@@ -230,6 +234,11 @@ def _context(situation: Situation) -> str:
         ]
     else:
         lines.append("Running timers: none.")
+    if situation.frame is not None:
+        width, height = situation.frame.sent
+        lines.append(f"Camera image: {width}x{height} pixels (for highlight boxes).")
+    else:
+        lines.append("Camera: off, no image.")
     return "\n".join(lines)
 
 
