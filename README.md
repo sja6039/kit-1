@@ -106,11 +106,11 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | The frame at hotkey release goes with the question |
 | Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Tab panel beside the video (up to 6 pages); sources listed with the answer |
 | Live video | n/a (stays on the desktop) | Fills the main area; camera picker, on/off toggle, CAMERA ON indicator |
-| Highlight boxes (pinned, then following parts) | `highlight` tool: boxes scaled back to camera-frame pixels | Planned (M3-03) |
+| Highlight boxes (pinned, then following parts) | `highlight` tool: boxes scaled back to camera-frame pixels | Labeled boxes pinned on the live video; cleared by the next question, CLEAR BOXES or Esc |
 | Spoken replies | `POST /speak` with Piper (units spelled out) | Speaks each answer sentence by sentence through the headset; mute with M |
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | A ⚠ SAFETY box above the answer, spoken before it |
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Countdown list, reminders shown and spoken, sent with each question, warns before closing |
-| Project notebook | Planned | Planned |
+| Project notebook | Start and switch projects, note and search by voice; `/notes` and `/projects` | Planned (M3-06) |
 | History | Saved and searchable (`GET /history`) | History panel with search |
 
 Known gaps (2026-12-17): the server runs on the dev container until it's started in the Kit container with `docker compose` ([docs/new-kit-host.md](docs/new-kit-host.md#7-run-the-kit-server)). The app uses Tauri's default icon until Kit has its own.

@@ -6,7 +6,14 @@ from fastapi.testclient import TestClient
 
 from kit_server.api.app import create_app
 from kit_server.speech.voice import MAX_SPEAK_CHARACTERS
-from tests.fakes import TEST_TOKEN, FakeAssistant, FakeHistory, FakeSpeaker, FakeTranscriber
+from tests.fakes import (
+    TEST_TOKEN,
+    FakeAssistant,
+    FakeHistory,
+    FakeNotebook,
+    FakeSpeaker,
+    FakeTranscriber,
+)
 
 AUTH = {"Authorization": f"Bearer {TEST_TOKEN}"}
 
@@ -20,6 +27,7 @@ def setup() -> tuple[TestClient, FakeSpeaker]:
         assistant=FakeAssistant(),
         history=FakeHistory(),
         speaker=speaker,
+        notebook=FakeNotebook(),
     )
     return TestClient(app), speaker
 

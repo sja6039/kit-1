@@ -124,7 +124,10 @@ class ClaudeAssistant:
             frame=FrameGeometry(sent=frame.sent, original=frame.original) if frame else None,
         )
         # Per-question facts go in the message, not the system prompt, which stays stable.
-        content: list[BetaContentBlockParam] = [{"type": "text", "text": _context(situation)}]
+        context = _context(situation)
+        if self._toolbox.context is not None:
+            context += "\n" + await run_in_threadpool(self._toolbox.context)
+        content: list[BetaContentBlockParam] = [{"type": "text", "text": context}]
         if frame is not None:
             content.append(frame.image_block())
         content.append({"type": "text", "text": question.transcript})
@@ -157,7 +160,10 @@ class ClaudeAssistant:
                 messages.append({"role": "assistant", "content": response.content})
                 if response.stop_reason == "tool_use":
                     messages.append(
-                        {"role": "user", "content": self._run_tools(response, actions, situation)}
+                        {
+                            "role": "user",
+                            "content": await self._run_tools(response, actions, situation),
+                        }
                     )
                 continue
 
@@ -191,7 +197,7 @@ class ClaudeAssistant:
             fallbacks="default",
         )
 
-    def _run_tools(
+    async def _run_tools(
         self, response: BetaMessage, actions: list[Action], situation: Situation
     ) -> list[BetaContentBlockParam]:
         """Answer every call to Kit's tools, collecting their actions for the app.
@@ -202,7 +208,11 @@ class ClaudeAssistant:
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            outcome = _within_limits(self._toolbox.run(block.name, block.input, situation), actions)
+            # Tools may block (the notebook's SQLite), so they run off the event loop.
+            outcome = _within_limits(
+                await run_in_threadpool(self._toolbox.run, block.name, block.input, situation),
+                actions,
+            )
             actions.extend(outcome.actions)
             result: BetaToolResultBlockParam = {
                 "type": "tool_result",

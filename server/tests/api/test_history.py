@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from kit_server.api.app import create_app
 from kit_server.storage.history import HistoryStore
-from tests.fakes import TEST_TOKEN, FakeAssistant, FakeSpeaker, FakeTranscriber
+from tests.fakes import TEST_TOKEN, FakeAssistant, FakeNotebook, FakeSpeaker, FakeTranscriber
 
 AUTH = {"Authorization": f"Bearer {TEST_TOKEN}"}
 
@@ -22,6 +22,7 @@ def setup(tmp_path: Path, count: int = 0) -> tuple[TestClient, HistoryStore]:
         assistant=FakeAssistant(),
         history=history,
         speaker=FakeSpeaker(),
+        notebook=FakeNotebook(),
     )
     return TestClient(app), history
 

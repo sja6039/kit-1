@@ -19,6 +19,27 @@ MIGRATIONS: tuple[str, ...] = (
         cost_usd REAL NOT NULL
     );
     """,
+    # 2: the project notebook (M3-05): projects, their notes, and which project is current
+    """
+    CREATE TABLE projects (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        created_at TEXT NOT NULL         -- ISO 8601, UTC
+    );
+    CREATE TABLE notes (
+        id INTEGER PRIMARY KEY,
+        project_id INTEGER NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+        text TEXT NOT NULL,
+        noted_at TEXT NOT NULL           -- ISO 8601, UTC
+    );
+    CREATE INDEX notes_by_project ON notes (project_id, id);
+    -- One row: the project new notes go to. NULL until Sam starts one.
+    CREATE TABLE notebook_state (
+        only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+        current_project_id INTEGER REFERENCES projects (id) ON DELETE SET NULL
+    );
+    INSERT INTO notebook_state (only_row, current_project_id) VALUES (1, NULL);
+    """,
 )
 
 

@@ -21,6 +21,7 @@ from tests.fakes import (
     TINY_JPEG,
     FakeAssistant,
     FakeHistory,
+    FakeNotebook,
     FakeSpeaker,
     FakeTranscriber,
     make_wav,
@@ -39,6 +40,7 @@ def make_client(
         assistant=assistant or FakeAssistant(),
         history=FakeHistory(),
         speaker=FakeSpeaker(),
+        notebook=FakeNotebook(),
     )
     # raise_server_exceptions=False so a crash comes back as the 500 the app would see.
     return TestClient(app, raise_server_exceptions=False)
