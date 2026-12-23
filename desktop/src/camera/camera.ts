@@ -51,10 +51,17 @@ export function stopCamera(stream: MediaStream): void {
 }
 
 /** The video's current frame, at the camera's full resolution, as JPEG bytes. */
+/** A frame as sent with a question, with its size: Kit's boxes come back in these pixels. */
+export interface CapturedFrame {
+  jpeg: Uint8Array;
+  width: number;
+  height: number;
+}
+
 export async function captureFrame(
   video: HTMLVideoElement,
   makeCanvas: () => HTMLCanvasElement = () => document.createElement("canvas"),
-): Promise<Uint8Array | null> {
+): Promise<CapturedFrame | null> {
   // HAVE_CURRENT_DATA: there's a frame to draw.
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return null;
   const canvas = makeCanvas();
@@ -67,5 +74,9 @@ export async function captureFrame(
     canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY);
   });
   if (!blob) return null;
-  return new Uint8Array(await blob.arrayBuffer());
+  return {
+    jpeg: new Uint8Array(await blob.arrayBuffer()),
+    width: canvas.width,
+    height: canvas.height,
+  };
 }
