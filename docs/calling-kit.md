@@ -2,7 +2,7 @@
 
 How the desktop app (or a script) asks Kit a question, and what comes back, plus the endpoints for speech, history and notes.
 
-> **Status (2026-12-18):** `/ask` checks requests, auth and reason codes as below (M1-01), transcribes the question with Whisper (M1-02), and Claude answers (M1-03) with camera frames (M2-01), tools that open datasheets and pages, plus web search (M2-03), safety notes (M2-07) and timers (M2-09, server side). `no_speech` now means Whisper heard no words. `/history` (M1-04), `/speak` (M2-05) and `/notes` (M3-05) work; `/track` comes later.
+> **Status (2026-12-18):** `/ask` checks requests, auth and reason codes as below (M1-01), transcribes the question with Whisper (M1-02), and Claude answers (M1-03) with camera frames (M2-01), tools that open datasheets and pages, plus web search (M2-03), safety notes (M2-07) and timers (M2-09, server side). `no_speech` now means Whisper heard no words. `/history` (M1-04), `/speak` (M2-05), `/notes` (M3-05) and `/track` (M4-01; the app side is M4-02) work.
 
 ## Endpoint and auth
 
@@ -139,13 +139,36 @@ Kit keeps a notebook per project (PRD F-10). Claude starts and switches projects
 
 ## Tracking boxes on live video (`/track`)
 
-A WebSocket the app opens only while boxes are on screen, so the boxes follow parts as they move. Planned for ticket M4-01.
+A WebSocket the app opens while boxes are on screen, so they follow their parts as the board moves. The server keeps no frames: each is decoded, tracked and dropped.
 
-1. The app connects to `ws://<kit-server>:8700/track` with the same `Authorization` header.
-2. It sends one JSON message with the boxes to follow: `{"boxes": [{"id": "b1", "x": 412, "y": 188, "w": 96, "h": 40}], "frame_size": [1280, 720]}`, coordinates on the frames it will send.
-3. It sends video frames as binary JPEG messages, about 15 per second, at 1280×720 or smaller.
-4. The server answers each frame with where each box is now: `{"boxes": [{"id": "b1", "x": 418, "y": 190, "w": 96, "h": 40, "state": "tracking"}]}`. `state` is `tracking` or `lost`.
-5. The app closes the connection when the boxes are cleared. The server keeps no frames.
+1. The app connects to `ws://<kit-server>:8700/track`. A browser WebSocket can't send an `Authorization` header, so the token goes in the first message instead.
+2. Within 10 seconds it sends one JSON text message with the token and the boxes to follow, in pixels of the frames it will send:
+
+   ```json
+   {"token": "<KIT_CLIENT_TOKEN>", "boxes": [{"id": "b1", "x": 412, "y": 188, "w": 96, "h": 40}], "frame_size": [1280, 720]}
+   ```
+
+   1 to 4 boxes, ids of 1 to 20 characters and all different, sides of at least 8 pixels, each box inside `frame_size`; `frame_size` at most 1280×720.
+3. It then sends video frames as binary JPEG messages, each exactly `frame_size` and under 2 MB. **The first frame after a boxes message must be the frame the boxes were drawn on** (the snapshot sent with the question, scaled to `frame_size`): each box remembers what its part looks like from that frame.
+4. The server answers every frame with where each box is now:
+
+   ```json
+   {"boxes": [{"id": "b1", "x": 418, "y": 190, "w": 96, "h": 40, "state": "tracking"}]}
+   ```
+
+   `state` is `tracking` or `lost`. A lost box keeps the position where its part was last seen (the app fades it), and turns back to `tracking` if the part reappears nearby. Boxes keep their size.
+5. **Send the next frame after the reply arrives**, at most about 15 a second. Then the app never gets ahead of the server: on Kit's container a frame with four boxes takes about 50 ms.
+6. To follow different boxes (a new answer), send a new boxes message (the token isn't needed again), then the frame they were drawn on. When the boxes are cleared, the app closes the connection.
+
+If something is wrong the server sends `{"error": "…", "message": "…"}` and closes the connection:
+
+| `error` | Close code | When |
+|---|---|---|
+| `unauthorized` | 1008 | Missing or wrong `token` in the first message |
+| `bad_request` | 1008 | The first message wasn't the boxes as JSON, or didn't come within 10 seconds |
+| `bad_request` | 1007 | A boxes message broke the rules in step 2 (`message` says which), or a frame wasn't `frame_size` |
+| `image_unreadable` | 1007 | A frame isn't JPEG or couldn't be decoded |
+| `too_large` | 1009 | A frame of 2 MB or more |
 
 ## Reason codes
 

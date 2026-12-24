@@ -45,7 +45,7 @@ sequenceDiagram
 | Images | Pillow |
 | Text to speech | A local voice model on the homelab: Kokoro first, Piper as the fallback (ticket M2-05 picks one) |
 | History and notes | SQLite through Python's built-in `sqlite3`, in the server's data folder |
-| Box tracking | An OpenCV object tracker (`opencv-python`) on the server; ticket M4-01 picks the tracker by testing (CSRT is the first candidate) |
+| Box tracking | OpenCV CSRT (`opencv-contrib-python-headless`) on the server, checked against a snapshot of each part; see the 2026-12-24 Decision |
 | Server checks | `ruff` (format and lint), `pyright` (strict types), `pytest` |
 | Desktop | Tauri 2, TypeScript (strict), React, Vite |
 | Desktop checks | `tsc`, `eslint` (with `typescript-eslint` strict type-checked rules), `prettier`, `vitest`; `cargo fmt`, `cargo clippy` for the small Rust part |
@@ -475,6 +475,35 @@ The notes panel (N) takes the history panel's column, and only one of them is op
 - Edits happen in place. Delete needs a second click ("YES, DELETE"), because a deleted note can't come back.
 - The panel reloads after each answer, so a note Kit just added appears without reopening.
 - Shortcut keys are ignored while typing in a text box or note, and Esc there closes the panel.
+
+### Decision: boxes follow parts with CSRT, checked against a snapshot (2026-12-24)
+
+M4-01 compared OpenCV's trackers on generated desk video (a breadboard, a chip, a hand; `server/tests/vision/scenes.py`). No recorded video, per the PRD. Mean overlap with the true box, 1280×720, on the 2-CPU dev container:
+
+| Tracker | Slide | Knocked 60 px | Leaves frame | Covered by a hand | Time per box |
+|---|---|---|---|---|---|
+| CSRT | 0.87 | 0.93 | says lost | boxes the hand, then loses the chip | 15 ms |
+| KCF | 0.82 | loses the chip | says lost | says lost, recovers | 3 ms |
+| MIL | 0.95 | 0.23 | never says lost | boxes the hand | 32 ms |
+
+CSRT follows best but can't tell when it's lost its part. So `vision/track.py` adds checks around it:
+
+- When a box is placed, it keeps a snapshot of what's under it. Every frame, the boxed area is compared with the snapshot (normalized correlation on blurred grayscale, so lighting and a couple of pixels' slip don't matter). Below 0.45 the part is gone.
+- A move of more than one box size in one frame counts as gone too. At 15 frames a second even a knock moves less, and a bigger jump means CSRT moved to a look-alike part. A breadboard has many identical chips and resistors.
+- When the check fails, the snapshot is searched for within one box size of where the part was last seen. A match of 0.7 or better corrects the box (so it doesn't flicker); otherwise the box is `lost` and stays where the part was. Each later frame searches again, so a box comes back when the hand moves away.
+- Boxes keep their size and use only CSRT's centre. With a fixed camera, parts don't change size, and CSRT's own size guess shrank by 10% in a few frames, which spoiled the check.
+- Results: all seven scenes keep a mean overlap of 0.95 or more while the chip is visible, never call a visible chip lost, and never box something else while it's hidden, including an identical chip 64 px away. Four boxes take about 53 ms per frame, updated in parallel threads.
+- Limits: a part nudged more than its own size while covered isn't found again; Sam asks again. Look-alike parts closer than one box size can still swap.
+- Set aside: KCF (loses the chip when the board is knocked), MIL (never reports lost), Nano and Vit (need downloaded model files and a GPU path for little gain on rigid parts), a local detector (that's M4-05, only if box accuracy misses 80%).
+- `opencv-contrib-python-headless` is needed because the plain package no longer includes CSRT.
+
+### Decision: `/track` takes the token in its first message (2026-12-24)
+
+The browser WebSocket API, which the app's webview uses, can't set an `Authorization` header. A token in the URL would end up in logs. So the app sends it as `token` in the first JSON message, the server compares it in constant time like every other route, and a wrong token closes the connection with code 1008.
+
+- The first frame after a boxes message must be the one the boxes were drawn on, so each box's snapshot is of the right thing even if the board has moved since the question.
+- The app sends the next frame after each reply rather than on a timer, so the server never has a backlog and slow frames lower the rate instead of adding delay.
+- Errors use the same `{"error", "message"}` shape as HTTP, then close; the app reopens with new boxes.
 
 ## Gotchas
 

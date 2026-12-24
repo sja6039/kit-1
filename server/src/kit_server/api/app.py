@@ -11,6 +11,7 @@ from kit_server.api.errors import install_error_handlers
 from kit_server.api.history import HistoryReader, history_router
 from kit_server.api.notes import Notebook, notes_router
 from kit_server.api.speak import SpeechMaker, speak_router
+from kit_server.api.track import track_router
 
 # Where the desktop app's pages come from: Tauri on Windows, Tauri elsewhere, and the Vite dev
 # server. Browsers send these as `Origin`; only these may call Kit from a web page. The token
@@ -58,4 +59,7 @@ def create_app(
     app.include_router(history_router(history), dependencies=authorized)
     app.include_router(speak_router(speaker), dependencies=authorized)
     app.include_router(notes_router(notebook), dependencies=authorized)
+    # WebSockets can't carry an Authorization header from a browser: /track checks the token
+    # sent in its first message instead.
+    app.include_router(track_router(client_token))
     return app
