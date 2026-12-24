@@ -499,3 +499,23 @@ body {
   left: 0;
   margin: 0;
 }
+
+/* Boxes following their parts (M4-02): glide between the ~15 updates a second, and fade with
+   "LOST TRACK" while the part can't be seen. */
+.kit-box {
+  transition:
+    left 80ms linear,
+    top 80ms linear,
+    opacity 200ms ease;
+}
+
+.kit-box.lost {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-box {
+    transition: none;
+  }
+}

@@ -505,6 +505,17 @@ The browser WebSocket API, which the app's webview uses, can't set an `Authoriza
 - The app sends the next frame after each reply rather than on a timer, so the server never has a backlog and slow frames lower the rate instead of adding delay.
 - Errors use the same `{"error", "message"}` shape as HTTP, then close; the app reopens with new boxes.
 
+### Decision: the app follows boxes one frame at a time, and falls back to pinned (2026-12-24)
+
+M4-02, the app side of `/track`. When an answer brings boxes, Bench opens a `TrackSession` (`overlay/track.ts`) and keeps it until the boxes are cleared.
+
+- Frames are tracked at the captured frame's size scaled to fit 1280×720 (a full HD camera tracks at 1280×720). Boxes are scaled into those pixels going out and back into the captured frame's pixels coming in, so drawing (`placeBoxes`) is unchanged.
+- The first frame sent is the captured one, redrawn at the tracking size, so each box's snapshot is of what Claude saw. After that, a live frame goes after each reply and at least 66 ms after the last, so at most about 15 a second and never ahead of the server. Frames are JPEG at quality 0.8, sent as a `Blob`.
+- Boxes glide between updates (an 80 ms CSS transition, off under reduced motion). A lost box fades, turns dashed and reads "LOST TRACK", where its part was last seen.
+- Any error (no `/track` on an older server, a bad token, the camera turned off) ends the session quietly and the boxes stay pinned where they last were, as before tracking existed.
+- The CSP's `connect-src` now allows `ws://*:8700` and `wss://*:8700`.
+- Checked end to end: the app's `TrackSession` against a real uvicorn `/track` followed a generated chip sliding 234 px across 40 frames to within 1 px, at 15 frames a second.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

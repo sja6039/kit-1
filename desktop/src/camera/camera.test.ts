@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cameraConstraints, captureFrame, listCameras, stopCamera } from "./camera";
+import {
+  cameraConstraints,
+  captureFrame,
+  grabFrame,
+  listCameras,
+  rescaleJpeg,
+  stopCamera,
+} from "./camera";
 
 const device = (kind: MediaDeviceKind, deviceId: string, label = ""): MediaDeviceInfo => ({
   kind,
@@ -92,5 +99,39 @@ describe("captureFrame", () => {
   it("returns null when encoding fails", async () => {
     const { canvas } = fakeCanvas(null);
     expect(await captureFrame(fakeVideo(640, 480), () => canvas)).toBeNull();
+  });
+
+  it("grabs tracking frames scaled to the size asked for", async () => {
+    const { canvas, drawn, raw } = fakeCanvas(new Uint8Array([0xff, 0xd8]));
+    const video = fakeVideo(1920, 1080);
+
+    const jpeg = await grabFrame(video, { width: 1280, height: 720 }, () => canvas);
+
+    expect(jpeg).toEqual(new Uint8Array([0xff, 0xd8]));
+    expect([raw.width, raw.height]).toEqual([1280, 720]);
+    expect(drawn).toEqual([[video, 0, 0, 1280, 720]]);
+    expect(await grabFrame(fakeVideo(0, 0, 0), { width: 1, height: 1 }, () => canvas)).toBeNull();
+  });
+
+  it("redraws a captured JPEG at the tracking size and frees the decoded image", async () => {
+    const { canvas, drawn, raw } = fakeCanvas(new Uint8Array([7]));
+    let closed = false;
+    const bitmap = {
+      close: () => {
+        closed = true;
+      },
+    } as unknown as ImageBitmap;
+
+    const jpeg = await rescaleJpeg(
+      new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      { width: 640, height: 360 },
+      () => canvas,
+      () => Promise.resolve(bitmap),
+    );
+
+    expect(jpeg).toEqual(new Uint8Array([7]));
+    expect([raw.width, raw.height]).toEqual([640, 360]);
+    expect(drawn).toEqual([[bitmap, 0, 0, 640, 360]]);
+    expect(closed).toBe(true);
   });
 });

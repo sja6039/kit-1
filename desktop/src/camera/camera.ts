@@ -13,6 +13,8 @@ export interface CameraInfo {
 const IDEAL_WIDTH = 1920;
 const IDEAL_HEIGHT = 1080;
 const JPEG_QUALITY = 0.9;
+/** Tracking frames go 15 times a second and only need to be good enough to follow a part. */
+const TRACK_JPEG_QUALITY = 0.8;
 
 export async function listCameras(
   media: Pick<MediaDevices, "enumerateDevices"> = navigator.mediaDevices,
@@ -50,7 +52,6 @@ export function stopCamera(stream: MediaStream): void {
   for (const track of stream.getTracks()) track.stop();
 }
 
-/** The video's current frame, at the camera's full resolution, as JPEG bytes. */
 /** A frame as sent with a question, with its size: Kit's boxes come back in these pixels. */
 export interface CapturedFrame {
   jpeg: Uint8Array;
@@ -64,19 +65,50 @@ export async function captureFrame(
 ): Promise<CapturedFrame | null> {
   // HAVE_CURRENT_DATA: there's a frame to draw.
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return null;
+  const size = { width: video.videoWidth, height: video.videoHeight };
+  const jpeg = await drawJpeg(video, size, JPEG_QUALITY, makeCanvas);
+  return jpeg ? { jpeg, ...size } : null;
+}
+
+/** The video's current frame scaled to `size`, as JPEG, for /track (M4-02). */
+export async function grabFrame(
+  video: HTMLVideoElement,
+  size: { width: number; height: number },
+  makeCanvas: () => HTMLCanvasElement = () => document.createElement("canvas"),
+): Promise<Uint8Array | null> {
+  if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return null;
+  return drawJpeg(video, size, TRACK_JPEG_QUALITY, makeCanvas);
+}
+
+/** A captured JPEG redrawn at `size`: the first /track frame is the one the boxes were on. */
+export async function rescaleJpeg(
+  jpeg: Uint8Array,
+  size: { width: number; height: number },
+  makeCanvas: () => HTMLCanvasElement = () => document.createElement("canvas"),
+  decode: (blob: Blob) => Promise<ImageBitmap> = (blob) => createImageBitmap(blob),
+): Promise<Uint8Array | null> {
+  const image = await decode(new Blob([jpeg as BlobPart], { type: "image/jpeg" }));
+  try {
+    return await drawJpeg(image, size, TRACK_JPEG_QUALITY, makeCanvas);
+  } finally {
+    image.close();
+  }
+}
+
+async function drawJpeg(
+  source: CanvasImageSource,
+  size: { width: number; height: number },
+  quality: number,
+  makeCanvas: () => HTMLCanvasElement,
+): Promise<Uint8Array | null> {
   const canvas = makeCanvas();
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
+  canvas.width = size.width;
+  canvas.height = size.height;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, size.width, size.height);
   const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY);
+    canvas.toBlob(resolve, "image/jpeg", quality);
   });
-  if (!blob) return null;
-  return {
-    jpeg: new Uint8Array(await blob.arrayBuffer()),
-    width: canvas.width,
-    height: canvas.height,
-  };
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
 }

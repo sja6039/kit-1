@@ -51,21 +51,21 @@ describe("placeBoxes", () => {
 
   it("scales straight across when the element has the frame's shape", () => {
     expect(placeBoxes({ boxes: [box], frame }, { width: 960, height: 540 })).toEqual([
-      { label: "R1", left: 480, top: 270, width: 96, height: 54 },
+      { label: "R1", left: 480, top: 270, width: 96, height: 54, lost: false },
     ]);
   });
 
   it("allows for bars above and below in a tall element", () => {
     // 960 wide shows the frame 540 tall, centred in 740: 100 px bars.
     expect(placeBoxes({ boxes: [box], frame }, { width: 960, height: 740 })).toEqual([
-      { label: "R1", left: 480, top: 370, width: 96, height: 54 },
+      { label: "R1", left: 480, top: 370, width: 96, height: 54, lost: false },
     ]);
   });
 
   it("allows for bars at the sides in a wide element", () => {
     // 540 tall shows the frame 960 wide, centred in 1160: 100 px bars.
     expect(placeBoxes({ boxes: [box], frame }, { width: 1160, height: 540 })).toEqual([
-      { label: "R1", left: 580, top: 270, width: 96, height: 54 },
+      { label: "R1", left: 580, top: 270, width: 96, height: 54, lost: false },
     ]);
   });
 

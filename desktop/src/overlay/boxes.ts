@@ -11,6 +11,8 @@ export interface Box {
   y: number;
   w: number;
   h: number;
+  /** Set while /track can't see the part (M4-02): the box fades where it was last seen. */
+  lost?: boolean;
 }
 
 /** Boxes pinned to the frame they were drawn on, until the next question or a dismiss. */
@@ -56,6 +58,7 @@ export interface Placed {
   top: number;
   width: number;
   height: number;
+  lost: boolean;
 }
 
 /**
@@ -77,5 +80,6 @@ export function placeBoxes(
     top: offsetY + box.y * scale,
     width: box.w * scale,
     height: box.h * scale,
+    lost: box.lost ?? false,
   }));
 }
