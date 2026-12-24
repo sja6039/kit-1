@@ -41,8 +41,9 @@ WHISPER_DEVICES = ("auto", "cuda", "cpu")
 DEFAULT_WHISPER_DEVICE = "auto"
 DEFAULT_WHISPER_COMPUTE_TYPE = "int8"
 
-# Piper voice for spoken replies (M2-05); Sam picks the final one (PRD open question).
-DEFAULT_VOICE = "en_US-lessac-medium"
+# Voice for spoken replies: Sam picked Kokoro's Heart by ear (2026-12-24). Piper voice names
+# such as "en_US-lessac-medium" still work.
+DEFAULT_VOICE = "kokoro:af_heart"
 
 # Relative to where the server starts (server/ locally, /app in Docker). Git-ignored.
 DEFAULT_DATA_DIR = "data"
