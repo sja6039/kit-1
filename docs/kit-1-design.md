@@ -505,6 +505,16 @@ The browser WebSocket API, which the app's webview uses, can't set an `Authoriza
 - The app sends the next frame after each reply rather than on a timer, so the server never has a backlog and slow frames lower the rate instead of adding delay.
 - Errors use the same `{"error", "message"}` shape as HTTP, then close; the app reopens with new boxes.
 
+### Decision: settings live in the app, and effort is per question with a cap (2026-12-24)
+
+M4-04. The SETUP button is now SETTINGS. The first run still shows only the connection; from the bench the same screen adds Sam's preferences under it.
+
+- **Kept in the app's local storage**, so every setting survives a restart. The camera (`kit.camera`) and mute (`kit.muted`) keep the keys they already had; the hotkey, speaking the "why" and effort share `kit.preferences`. A damaged or unknown saved value falls back to its default on its own, so one bad value doesn't reset the rest.
+- **Hotkey:** a choice from four combinations (Ctrl+Shift+Space, Ctrl+Alt+Space, Ctrl+Shift+K, F9) rather than "press any key". A free choice could pick a combination Windows or another app owns, or one that types into other apps, and a global hotkey that fails to register is silent.
+- **Speak the "why":** when off, Kit reads the answer up to its "Why:" line and only shows the rest. It doesn't affect safety notes: those are said first, whatever the setting.
+- **Effort:** `/ask` takes an optional `effort`. The app sends it only when Sam has picked one; "server default" sends none, so `KIT_CLAUDE_EFFORT` applies as before. The server accepts only `low`, `medium` and `high`: `xhigh` and `max` cost several times more per question, so only the server's `.env` can choose them. Changing effort between questions costs a fresh prompt cache for the next question (the cache is keyed on the request settings).
+- **Delete history** stays where it was, still asking twice.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

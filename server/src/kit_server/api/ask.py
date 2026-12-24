@@ -40,6 +40,9 @@ _TIMERS = TypeAdapter(list[RunningTimer])
 
 # A question can't involve more timers than this; more means the app is misbehaving.
 MAX_TIMERS = 50
+# Efforts the app may ask for (M4-04 settings). xhigh and max cost far more per question, so
+# only the server's .env can choose them.
+ASK_EFFORTS = ("low", "medium", "high")
 
 # Text fields (session_id, timers) are small; 64 KB is far more than 50 timers need.
 MAX_TEXT_FIELD_BYTES = 64 * 1024
@@ -63,6 +66,8 @@ class Question:
     image: bytes | None
     image_kind: ImageKind | None
     timers: list[RunningTimer]
+    # From Sam's settings; None means the server's KIT_CLAUDE_EFFORT.
+    effort: str | None = None
 
 
 class Transcriber(Protocol):
@@ -101,6 +106,7 @@ async def _answer(
     # Every 400 and 413 is decided before any decoding, so a bad request costs nothing.
     session = _check_session_id(_text_field(form, "session_id"))
     running_timers = _parse_timers(_text_field(form, "timers"))
+    effort = _check_effort(_text_field(form, "effort"))
     audio_bytes = await _read_required(_file_field(form, "audio"), "audio", MAX_AUDIO_BYTES)
     image_bytes = await _read_optional(_file_field(form, "image"), "image", MAX_IMAGE_BYTES)
 
@@ -139,6 +145,7 @@ async def _answer(
             image=image_bytes,
             image_kind=kind,
             timers=running_timers,
+            effort=effort,
         )
     )
     # Counts and codes only: never the transcript, answer or image (CLAUDE.md rule 2).
@@ -213,6 +220,19 @@ def _check_session_id(raw: str | None) -> str:
             "bad_request",
             "session_id is required: 1 to 100 letters, digits, - or _",
             field="session_id",
+        )
+    return raw
+
+
+def _check_effort(raw: str | None) -> str | None:
+    if raw is None or raw == "":
+        return None
+    if raw not in ASK_EFFORTS:
+        raise RequestRejectedError(
+            400,
+            "bad_request",
+            f"effort must be one of {', '.join(ASK_EFFORTS)}",
+            field="effort",
         )
     return raw
 

@@ -71,6 +71,8 @@ export interface AskExtras {
   image?: Uint8Array | null;
   /** The running timers as JSON `[{id, label, fire_at}]`, so Kit can list or cancel them. */
   timers?: string;
+  /** How hard Claude thinks, from Sam's settings; left out for the server's setting. */
+  effort?: "low" | "medium" | "high";
 }
 
 export class KitError extends Error {
@@ -157,6 +159,7 @@ export function createClient(options: {
         );
       }
       if (extras.timers !== undefined) form.append("timers", extras.timers);
+      if (extras.effort !== undefined) form.append("effort", extras.effort);
       const response = await call("/ask", {
         method: "POST",
         headers: authorized,

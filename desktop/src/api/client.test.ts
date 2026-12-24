@@ -57,6 +57,18 @@ describe("ask", () => {
     expect((withoutFrame.init.body as FormData).has("image")).toBe(false);
   });
 
+  it("sends the chosen effort, and no effort field when the server decides", async () => {
+    const reply = { answered: true, transcript: "q", text: "a", actions: [], cost_usd: 0.01 };
+    const { fetch, calls } = fakeFetch(() => json(reply));
+    const client = createClient({ serverUrl: "http://kit:8700", token: TOKEN, fetch });
+
+    await client.ask(new Uint8Array([1]), "s", { effort: "high" });
+    await client.ask(new Uint8Array([1]), "s");
+
+    expect((calls[0].init.body as FormData).get("effort")).toBe("high");
+    expect((calls[1].init.body as FormData).has("effort")).toBe(false);
+  });
+
   it("passes a not-answered reply through", async () => {
     const reply = { answered: false, reason: "no_speech", message: "I didn't hear anything." };
     const { fetch } = fakeFetch(() => json(reply));

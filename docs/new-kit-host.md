@@ -177,7 +177,7 @@ docker compose logs kit-server | grep -E "loading Whisper|Whisper ready|transcri
 
 **Done when** the reply's `transcript` is "Kit, what's the resistor value for a red LED on 5 volts?" and the `transcribed` log line shows the time Whisper took.
 
-**7d. Point the desktop app at CT 102:** in the app, **SETUP**, then the Kit container's address (`hostname -I` in CT 102) and the same token. Stop the server on the dev container.
+**7d. Point the desktop app at CT 102:** in the app, **SETTINGS**, then the Kit container's address (`hostname -I` in CT 102) and the same token. Stop the server on the dev container.
 
 **Updating the server later:**
 
