@@ -529,6 +529,18 @@ So `vision/track.py` no longer uses CSRT. Each box keeps its part's snapshot and
 - **Logs:** the server logs `box lost …` and `box found again …` with match scores (numbers only, never images), for tuning on Sam's desk.
 - `opencv-python-headless` replaces `opencv-contrib-python-headless`: CSRT was the only contrib feature used.
 
+### Decision: boxes are steadied with sub-pixel matches, a One Euro filter and a hold (2026-12-24)
+
+M4-06, first half. On Sam's desk the boxes shook constantly. The generated scenes didn't show it, so `DeskScene` gained a `rough` camera: stronger sensor noise, 3% brightness flicker from lights and auto-exposure, and the mount wobbling by 0.4 px. With that, a box on a still part hopped by up to 3 px, on a third to three-quarters of frames. Three changes in `vision/track.py`, all on the box Sam sees; matching and searching still use the raw position:
+
+- **Sub-pixel matches:** a parabola through the best match score and its neighbours gives the peak between pixels, so noise no longer hops it a whole pixel.
+- **One Euro filter** (Casiez et al., 2012) on the centre and angle: a low-pass filter whose cutoff rises with speed. It smooths heavily while a part is still and hardly at all while it moves. Settings from a sweep: minimum cutoff 0.4 Hz, beta 0.25 (0.3 for angle).
+- **A hold:** the box moves only when the smoothed centre is 1 px or more from it, and turns only at 3° or more. So a box on a still part doesn't move at all.
+- **Measured** on the rough camera, three seeds, still board:
+  - The box moved on 1 of 240 updates, never more than 1 px. It moved on 26 to 68 of 88 frames before.
+  - While moving, the box averages 1 px behind its part, worst 4 px. Without smoothing it was 1.3 px on average, worst 2.8. Tests hold it to 5 px at most.
+- **Second half (not here):** tune lost and found from the server logs on Sam's desk. The app-side glide (the CSS transition on `.kit-box`) belongs to the desktop UI work.
+
 ### Decision: cache the prompt, finish in one round when tools only act, keep answers short (2026-12-24)
 
 Sam's first desk session felt slow and the answers ran long. Timed on real questions:
