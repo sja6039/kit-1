@@ -49,7 +49,7 @@ kit-1/
       vision/               # pure, no I/O
         sizing.py           # the size Claude processes an image at; scaling boxes back
         frames.py           # decode a frame, fit it, build the image block
-        track.py            # follows one box: OpenCV CSRT, checked against a snapshot of the part
+        track.py            # follows one box: its part's snapshot, searched for near where expected, at a few angles
     tests/                  # mirrors src/kit_server/, one test file per module
       speech/fixtures/      # generated speech (Piper), never a recording of a person
       vision/scenes.py      # generated desk video (a breadboard, moving chips, a hand) for tracker tests

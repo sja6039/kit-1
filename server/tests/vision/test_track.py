@@ -5,15 +5,22 @@ moves, and the tracker must keep the box on the chip or say it's lost, never box
 import numpy as np
 import pytest
 
-from kit_server.vision.track import MIN_SIDE, Box, PartTracker, likeness
+from kit_server.vision.track import MIN_SIDE, MISSES_BEFORE_LOST, Box, PartTracker, likeness
 from tests.vision.scenes import (
+    DESK_SCENES,
+    RESISTOR_H,
+    RESISTOR_W,
     SCENES,
+    DeskScene,
+    Pose,
     Scene,
     Step,
     covered,
+    covered_then_moved,
     leave_frame,
     overlap,
     truth,
+    turned_sideways,
     twin_nearby,
 )
 
@@ -68,9 +75,76 @@ def test_a_chip_that_leaves_the_frame_is_lost() -> None:
 
 
 def test_a_covered_chip_isnt_swapped_for_an_identical_one_nearby() -> None:
-    hidden = [state for step, _, state in run(twin_nearby()) if not step.visible]
+    hidden = [(box, state) for step, box, state in run(twin_nearby()) if not step.visible]
 
-    assert set(hidden) == {"lost"}
+    # A frame or two of grace (a smeared frame looks like a covered one), with the box staying
+    # put on the chip, then lost for as long as the hand is there.
+    grace = MISSES_BEFORE_LOST - 1
+    assert all(overlap(box, truth(Step(600, 300))) > 0.9 for box, _ in hidden[:grace])
+    assert {state for _, state in hidden[grace:]} == {"lost"}
+
+
+# --- Webcam-like scenes: the whole board moves, smears, turns; a thin resistor and its twin ---
+
+
+def run_desk(poses: list[Pose]) -> list[tuple[Pose, dict[str, tuple[Box, str]]]]:
+    """Track the chip and the resistor through `poses`."""
+    scene = DeskScene()
+    first = scene.frame(poses[0])
+    trackers = {name: PartTracker(first, box) for name, box in scene.boxes(poses[0]).items()}
+    seen: list[tuple[Pose, dict[str, tuple[Box, str]]]] = []
+    for pose in poses[1:]:
+        frame = scene.frame(pose)
+        for tracker in trackers.values():
+            tracker.update(frame)
+        seen.append((pose, {name: (t.box, t.state) for name, t in trackers.items()}))
+    return seen
+
+
+def on_part(box: Box, part: Box) -> bool:
+    """Whether the box's centre is on the part (overlap is too harsh for a 14 px resistor)."""
+    return (
+        abs(box.x + box.w / 2 - (part.x + part.w / 2)) <= part.w / 2
+        and abs(box.y + box.h / 2 - (part.y + part.h / 2)) <= part.h / 2
+    )
+
+
+@pytest.mark.parametrize("name", list(DESK_SCENES))
+def test_desk_parts_are_followed_and_never_boxed_wrongly(name: str) -> None:
+    scene = DeskScene()
+    for pose, boxes in run_desk(DESK_SCENES[name]()):
+        truth_boxes = scene.boxes(pose)
+        for part, (box, state) in boxes.items():
+            if state == "tracking":
+                assert on_part(box, truth_boxes[part]), f"{name}: {part} boxed off the part"
+
+
+@pytest.mark.parametrize("name", [n for n in DESK_SCENES if n != "covered then moved"])
+def test_desk_parts_in_view_are_never_lost(name: str) -> None:
+    scene = DeskScene()
+    for pose, boxes in run_desk(DESK_SCENES[name]()):
+        for part, (_, state) in boxes.items():
+            if scene.visible(pose, part):
+                assert state == "tracking", f"{name}: {part} lost while in view"
+
+
+def test_a_box_turns_with_its_part() -> None:
+    _, boxes = run_desk(turned_sideways())[29]  # a quarter turn, held
+    box, state = boxes["resistor"]
+
+    assert state == "tracking"
+    # Turned sideways, the resistor's box stands up.
+    assert abs(box.w - RESISTOR_H) <= 3
+    assert abs(box.h - RESISTOR_W) <= 3
+
+
+def test_a_part_moved_far_under_a_hand_stays_lost_rather_than_guessing() -> None:
+    # The resistor slides 70 px while covered; its identical twin is 60 px below it. Picking
+    # either back up would be a guess, so it stays lost. The chip, bigger, is found again.
+    _, boxes = run_desk(covered_then_moved())[-1]
+
+    assert boxes["resistor"][1] == "lost"
+    assert boxes["chip"][1] == "tracking"
 
 
 def test_flat_patches_look_like_nothing() -> None:

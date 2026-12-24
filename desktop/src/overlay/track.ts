@@ -171,7 +171,10 @@ export class TrackSession {
       if (this.stopped) return;
       const boxes = readReply(event.data);
       if (!boxes) {
-        this.stop(); // an error message from the server, which then closes
+        // An error message from the server, which then closes. The boxes stay pinned; say why
+        // in the console so it can be diagnosed.
+        console.warn("Box tracking stopped:", describe(event.data));
+        this.stop();
         return;
       }
       options.onBoxes(boxes);
@@ -181,6 +184,7 @@ export class TrackSession {
       this.stopped = true;
     };
     this.socket.onerror = () => {
+      if (!this.stopped) console.warn(`Box tracking couldn't connect to ${options.url}.`);
       this.stop();
     };
   }
@@ -219,4 +223,18 @@ export class TrackSession {
     this.lastSent = this.now();
     this.socket.send(new Blob([jpeg as BlobPart], { type: "image/jpeg" }));
   }
+}
+
+/** A server reply worth logging: its message when it's an error, else what it was. */
+function describe(data: unknown): string {
+  if (typeof data !== "string") return "a binary reply";
+  try {
+    const parsed: unknown = JSON.parse(data);
+    if (typeof parsed === "object" && parsed !== null && "message" in parsed) {
+      return String(parsed.message);
+    }
+  } catch {
+    // Not JSON.
+  }
+  return "a reply it couldn't read";
 }
