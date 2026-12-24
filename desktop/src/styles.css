@@ -250,8 +250,13 @@ body {
   border-radius: 12px;
 }
 
-/* The whole frame stays visible (contain), so what Kit sees is what Sam sees. */
+/* The whole frame stays visible (contain), so what Kit sees is what Sam sees. Pinned to the
+   well's edges: as a grid item with height: 100%, a video's own height (1080 px) could grow
+   the row past the window, so the picture was enlarged and cropped top and bottom while the
+   boxes assumed it fit (Sam's desk, 2026-12-24). */
 .video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
