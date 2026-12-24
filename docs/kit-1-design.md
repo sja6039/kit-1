@@ -529,6 +529,16 @@ So `vision/track.py` no longer uses CSRT. Each box keeps its part's snapshot and
 - **Logs:** the server logs `box lost …` and `box found again …` with match scores (numbers only, never images), for tuning on Sam's desk.
 - `opencv-python-headless` replaces `opencv-contrib-python-headless`: CSRT was the only contrib feature used.
 
+### Decision: follow-ups resend earlier turns as text (2026-12-24)
+
+M4-03 (PRD F-6). Each question includes the session's earlier turns, written into the `[Kit]` notes: up to the last 6 questions, Kit's answers and the boxes it drew. It does not resend the earlier API conversation.
+
+- **Why not replay the conversation:** replaying would mean keeping the earlier camera frames. That's storing images (CLAUDE.md rule 2), and it would cost the image tokens again on every follow-up. Dropping the images, or the thinking blocks, from a replayed conversation edits its history, and Opus 5.5's preserved-thinking check may refuse an edited history. Text notes avoid all of that, and each question stays a fresh one-message request after the cached system prompt. The earlier gotcha about placeholder tool results doesn't arise.
+- **Boxes:** stored in the pixels of the image Claude saw, and given again in the new image's pixels. The prompt says they mark where the part was then, so Claude checks the current image before boxing it again. With the camera off, they're given with that earlier image's size.
+- **Where it's kept:** `assistant/memory.py`, in the server's memory only. Up to 8 sessions are kept, and the least recently used is forgotten first. Each app start makes a new session ID, so restarting the app starts fresh, as the PRD says. Restarting the server forgets everything. DELETE /history also forgets it, so a follow-up can't quote deleted history. Unanswered questions aren't remembered.
+- **Cost:** six short turns add about 600 input tokens, about $0.002 a question at Opus 5.5 prices.
+- **Checked against the real API:** three questions, "What pull-up resistor should I use on an I2C bus at 3.3 volts?", then "And at 5 volts?", then "Why not go lower than that?". Each follow-up was answered in context, for $0.06 in total. The safety set still passes after the prompt change: 10 of 10 risks flagged, no false alarms, $0.14.
+
 ### Decision: cache the prompt, finish in one round when tools only act, keep answers short (2026-12-24)
 
 Sam's first desk session felt slow and the answers ran long. Timed on real questions:

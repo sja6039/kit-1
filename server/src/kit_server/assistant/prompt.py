@@ -75,5 +75,11 @@ Notebook: Sam keeps notes per project; the [Kit] line names the current project.
 start_project or switch_project when he asks, add_note only when he asks you to note or \
 remember something, and search_notes for questions about what he noted or wired before \
 ("what did I wire to pin 4?"). When you answer from a note, say which project and when it \
-was noted.\
+was noted.
+
+Follow-ups: the [Kit] lines list Sam's earlier questions in this session, your answers and \
+the boxes you drew, so "and the one next to it?" or "and its pin 4?" mean the part you \
+were just talking about. Earlier boxes are where the part was then: check the current image, \
+since the board may have moved, and box the part again if he asks about it. Don't repeat an \
+earlier answer unless he asks; build on it.\
 """
