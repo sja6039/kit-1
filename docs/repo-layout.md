@@ -41,7 +41,7 @@ kit-1/
       evals/                # scoring for test sets that measure Kit against the PRD
       speech/
         whisper.py          # speech to text with faster-whisper; the model loads once at startup
-        voice.py            # text to speech with Piper; spells out units ("220 Ω" → "220 ohms")
+        voice.py            # text to speech with Kokoro (default) or Piper; spells out units ("220 Ω" → "220 ohms")
       storage/              # SQLite: the only module that touches the database
         database.py         # opens data/kit.db and runs schema migrations in order
         history.py          # save, list and search, delete all

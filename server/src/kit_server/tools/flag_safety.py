@@ -43,4 +43,5 @@ def make_flag_safety() -> Tool:
             "additionalProperties": False,
         },
         run=run,
+        needs_reply=False,
     )

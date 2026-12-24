@@ -58,6 +58,10 @@ class Tool:
     description: str
     input_schema: dict[str, Any]
     run: Callable[[Mapping[str, Any], Situation], ToolResult]
+    # False for tools that only do something in the app (draw boxes, open a tab): when Claude
+    # has already written its answer in the same turn, Kit can finish without sending the
+    # results back, saving a round trip. A failed call is always sent back.
+    needs_reply: bool = True
 
     def definition(self) -> BetaToolParam:
         # strict: the API guarantees the input matches the schema; run() still checks values.
@@ -95,6 +99,11 @@ class Toolbox:
             }
             definitions.append(search)
         return definitions
+
+    def needs_reply(self, name: str) -> bool:
+        """Whether Claude must see this tool's result before answering (unknown tools do)."""
+        tool = self._by_name.get(name)
+        return tool is None or tool.needs_reply
 
     def run(self, name: str, tool_input: Mapping[str, Any], situation: Situation) -> ToolResult:
         tool = self._by_name.get(name)
