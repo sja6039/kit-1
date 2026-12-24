@@ -533,6 +533,35 @@ So `vision/track.py` no longer uses CSRT. Each box keeps its part's snapshot and
 - **Logs:** the server logs `box lost …` and `box found again …` with match scores (numbers only, never images), for tuning on Sam's desk.
 - `opencv-python-headless` replaces `opencv-contrib-python-headless`: CSRT was the only contrib feature used.
 
+### Decision: boxes are steadied with sub-pixel matches, a One Euro filter and a hold (2026-12-24)
+
+M4-06, first half. On Sam's desk the boxes shook constantly. The generated scenes didn't show it, so `DeskScene` gained a `rough` camera: stronger sensor noise, 3% brightness flicker from lights and auto-exposure, and the mount wobbling by 0.4 px. With that, a box on a still part hopped by up to 3 px, on a third to three-quarters of frames. Three changes in `vision/track.py`, all on the box Sam sees; matching and searching still use the raw position:
+
+- **Sub-pixel matches:** a parabola through the best match score and its neighbours gives the peak between pixels, so noise no longer hops it a whole pixel.
+- **One Euro filter** (Casiez et al., 2012) on the centre and angle: a low-pass filter whose cutoff rises with speed. It smooths heavily while a part is still and hardly at all while it moves. Settings from a sweep: minimum cutoff 0.4 Hz, beta 0.25 (0.3 for angle).
+- **A hold:** the box moves only when the smoothed centre is 1 px or more from it, and turns only at 3° or more. So a box on a still part doesn't move at all.
+- **Measured** on the rough camera, three seeds, still board:
+  - The box moved on 1 of 240 updates, never more than 1 px. It moved on 26 to 68 of 88 frames before.
+  - While moving, the box averages 1 px behind its part, worst 4 px. Without smoothing it was 1.3 px on average, worst 2.8. Tests hold it to 5 px at most.
+- **Second half (not here):** tune lost and found from the server logs on Sam's desk. The app-side glide (the CSS transition on `.kit-box`) belongs to the desktop UI work.
+### Decision: follow-ups resend earlier turns as text (2026-12-24)
+
+M4-03 (PRD F-6). Each question includes the session's earlier turns, written into the `[Kit]` notes: up to the last 6 questions, Kit's answers and the boxes it drew. It does not resend the earlier API conversation.
+
+- **Why not replay the conversation:** replaying would mean keeping the earlier camera frames. That's storing images (CLAUDE.md rule 2), and it would cost the image tokens again on every follow-up. Dropping the images, or the thinking blocks, from a replayed conversation edits its history, and Opus 5.5's preserved-thinking check may refuse an edited history. Text notes avoid all of that, and each question stays a fresh one-message request after the cached system prompt. The earlier gotcha about placeholder tool results doesn't arise.
+- **Boxes:** stored in the pixels of the image Claude saw, and given again in the new image's pixels. The prompt says they mark where the part was then, so Claude checks the current image before boxing it again. With the camera off, they're given with that earlier image's size.
+- **Where it's kept:** `assistant/memory.py`, in the server's memory only. Up to 8 sessions are kept, and the least recently used is forgotten first. Each app start makes a new session ID, so restarting the app starts fresh, as the PRD says. Restarting the server forgets everything. DELETE /history also forgets it, so a follow-up can't quote deleted history. Unanswered questions aren't remembered.
+- **Cost:** six short turns add about 600 input tokens, about $0.002 a question at Opus 5.5 prices.
+- **Checked against the real API:** three questions, "What pull-up resistor should I use on an I2C bus at 3.3 volts?", then "And at 5 volts?", then "Why not go lower than that?". Each follow-up was answered in context, for $0.06 in total. The safety set still passes after the prompt change: 10 of 10 risks flagged, no false alarms, $0.14.
+### Decision: Kit installs as an unsigned, per-user NSIS installer built at the desk (2026-12-24)
+
+So Sam can run Kit as an app instead of through `npm run tauri dev`.
+
+- **NSIS only, per user** (`bundle.targets: ["nsis"]`, `installMode: "currentUser"`): no admin rights needed. The MSI target needs the WiX toolset and adds nothing for one machine.
+- **Not code-signed.** A certificate costs money every year (outside the API budget, so it's Sam's call). For one personal machine, clicking past SmartScreen once is fine.
+- **Built on Sam's PC** with `npm run tauri build`, not in CI. CI runs only on PRs, and an installer per PR would add minutes for nothing. The Rust toolchain is already there for `tauri dev`.
+- **Not yet:** an autostart setting (`tauri-plugin-autostart`) and a single-instance guard (`tauri-plugin-single-instance`). Both are Rust dependencies whose `Cargo.lock` changes need a Rust toolchain, which the dev container doesn't have. Until then, the README describes the Startup-folder shortcut, and the rule is: don't run the installed app and `tauri dev` together.
+
 ### Decision: cache the prompt, finish in one round when tools only act, keep answers short (2026-12-24)
 
 Sam's first desk session felt slow and the answers ran long. Timed on real questions:
@@ -581,7 +610,7 @@ M4-04. The SETUP button is now SETTINGS. The first run still shows only the conn
 
 ### Decision: Ice + Amber, the bench instrument evolved toward a minimal HUD (2026-12-24)
 
-M4-06. Sam asked for the look to feel "slightly futuristic but still minimal" and picked Ice + Amber from five palettes on the redesign mockup (claude.ai canvas "KIT-1 UI redesign mockup"). This replaces "style C" above.
+M4-07. Sam asked for the look to feel "slightly futuristic but still minimal" and picked Ice + Amber from five palettes on the redesign mockup (claude.ai canvas "KIT-1 UI redesign mockup"). This replaces "style C" above.
 
 | Token | Value | Job |
 |---|---|---|
@@ -601,7 +630,7 @@ M4-06. Sam asked for the look to feel "slightly futuristic but still minimal" an
 
 ### Decision: the main screen is a desktop of windows Sam arranges (2026-12-24)
 
-M4-07. Sam asked for the main page to work "more like a Linux desktop", where frames can be dragged and resized. The fixed grid (video, answer column, a side panel one at a time) becomes six windows on a desk: desk video, chat, docs, notes, history and timers.
+M4-08. Sam asked for the main page to work "more like a Linux desktop", where frames can be dragged and resized. The fixed grid (video, answer column, a side panel one at a time) becomes six windows on a desk: desk video, chat, docs, notes, history and timers.
 
 - **Moving:** drag by the title bar; resize from the bottom-right corner; drop with the pointer on the left or right edge to fill that half, or on the top edge to fill the desk; double-click the title bar or press its square to maximize and restore. Windows land on an 8 px grid and never shrink below 240 x 140 px. At least 64 px of a title bar stays on the desk, so a window can't be lost off screen.
 - **Taskbar:** shows and hides windows, and holds the push-to-talk hint and three saved layouts: Solder (big video, chat, timers and notes), Research (docs beside chat, video below) and Review (video, notes, history, chat). Ctrl+1/2/3 switch between them; H and N still show and hide history and notes.
@@ -616,7 +645,7 @@ M4-07. Sam asked for the main page to work "more like a Linux desktop", where fr
 
 ### Decision: the session reads as chat bubbles, kept in memory only (2026-12-24)
 
-M4-08. The chat window replaces "YOU ASKED / KIT", which showed only the last question, with every exchange of the session as bubbles.
+M4-09. The chat window replaces "YOU ASKED / KIT", which showed only the last question, with every exchange of the session as bubbles.
 
 - Sam's questions on the right, in a dark bubble, as Whisper heard them. Kit's answers on the left in amber, with the "Why:" line split off below in a quieter colour, source chips that open in the docs window, and the cost (and, on the newest answer, how soon the voice started).
 - A safety note gets its own red bubble before the answer it belongs to, matching the order it's spoken in (PRD F-8). "Not answered" messages and errors are small centred bubbles, so a failed question still shows in the flow.
@@ -626,7 +655,7 @@ M4-08. The chat window replaces "YOU ASKED / KIT", which showed only the last qu
 
 ### Decision: Kit's core is the one animated thing, and listening lights the screen's edge (2026-12-24)
 
-M4-09, the "assistant moments" from the redesign mockup.
+M4-10, the "assistant moments" from the redesign mockup.
 
 - **The core:** a small ring by the wordmark and on the taskbar. Idle it breathes slowly; listening it thickens and pulses; thinking a short arc spins with a dashed inner ring turning the other way; speaking the centre beats in Kit's amber. Everything else on screen stays still, so the core reads from across the desk. Speaking runs from the first sound to the end of Kit's voice, reminders included.
 - **Listening edge:** while the hotkey is held, the whole screen's edge glows cyan, so Sam knows Kit is listening with his eyes on the work.

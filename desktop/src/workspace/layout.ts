@@ -1,5 +1,5 @@
 /**
- * Kit's desktop of windows (M4-07): where each window sits, which are shown, and which is in
+ * Kit's desktop of windows (M4-08): where each window sits, which are shown, and which is in
  * front, as pure functions so dragging, snapping and saved layouts are all tested.
  *
  * Rects are fractions of the desk area (0 to 1), not pixels, so a layout still fits when the

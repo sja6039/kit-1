@@ -1,5 +1,5 @@
 /**
- * Kit's core (M4-09): the one animated thing on screen, showing what Kit is doing so Sam can
+ * Kit's core (M4-10): the one animated thing on screen, showing what Kit is doing so Sam can
  * tell from across the desk. Everything else stays still, which keeps the screen calm.
  */
 import type { Phase } from "../bench/conversation";

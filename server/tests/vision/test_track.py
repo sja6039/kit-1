@@ -2,6 +2,8 @@
 moves, and the tracker must keep the box on the chip or say it's lost, never box something else.
 """
 
+import math
+
 import numpy as np
 import pytest
 
@@ -17,6 +19,7 @@ from tests.vision.scenes import (
     Step,
     covered,
     covered_then_moved,
+    ease,
     leave_frame,
     overlap,
     truth,
@@ -87,9 +90,11 @@ def test_a_covered_chip_isnt_swapped_for_an_identical_one_nearby() -> None:
 # --- Webcam-like scenes: the whole board moves, smears, turns; a thin resistor and its twin ---
 
 
-def run_desk(poses: list[Pose]) -> list[tuple[Pose, dict[str, tuple[Box, str]]]]:
+def run_desk(
+    poses: list[Pose], scene: DeskScene | None = None
+) -> list[tuple[Pose, dict[str, tuple[Box, str]]]]:
     """Track the chip and the resistor through `poses`."""
-    scene = DeskScene()
+    scene = scene or DeskScene()
     first = scene.frame(poses[0])
     trackers = {name: PartTracker(first, box) for name, box in scene.boxes(poses[0]).items()}
     seen: list[tuple[Pose, dict[str, tuple[Box, str]]]] = []
@@ -162,3 +167,40 @@ def test_tiny_boxes_and_boxes_off_the_frame_are_refused() -> None:
         PartTracker(image, Box(600, 300, MIN_SIDE - 1, 40))
     with pytest.raises(ValueError, match="inside the frame"):
         PartTracker(image, Box(1250, 300, 96, 48))
+
+
+# --- Steady boxes (M4-06): a rough webcam in a real room, a still board ---------------------
+
+
+@pytest.mark.parametrize("seed", [11, 12, 13])
+def test_a_box_on_a_still_part_stays_still(seed: int) -> None:
+    scene = DeskScene(seed, rough=True)
+    first = scene.frame(Pose())
+    trackers = {name: PartTracker(first, box) for name, box in scene.boxes(Pose()).items()}
+    moves = 0
+    for _ in range(60):
+        frame = scene.frame(Pose())
+        for tracker in trackers.values():
+            before = tracker.box
+            tracker.update(frame)
+            after = tracker.box
+            # Never more than a pixel, and hardly ever at all (noise, flicker and the mount's
+            # wobble shook it by up to 3 px, on a third of frames or more, before smoothing).
+            assert abs(after.x - before.x) <= 1 and abs(after.y - before.y) <= 1
+            assert (after.w, after.h) == (before.w, before.h)
+            moves += after != before
+    assert moves <= 3  # of 120 box updates
+
+
+def test_smoothing_doesnt_make_boxes_lag_a_nudge() -> None:
+    scene = DeskScene(rough=True)
+    poses = [Pose()] * 5 + ease(Pose(), Pose(150, 40), 12) + [Pose(150, 40)] * 8
+    for pose, boxes in run_desk(poses, scene):
+        truth_boxes = scene.boxes(pose)
+        for part, (box, _) in boxes.items():
+            part_box = truth_boxes[part]
+            off = math.hypot(
+                box.x + box.w / 2 - (part_box.x + part_box.w / 2),
+                box.y + box.h / 2 - (part_box.y + part_box.h / 2),
+            )
+            assert off <= 5, f"{part} {off:.1f} px behind"

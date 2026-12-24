@@ -1,7 +1,7 @@
 /**
  * What the screen shows about the current question, as a pure reducer so every transition
  * is tested: ready → listening (key held) → thinking (key released) → answered or a notice.
- * It also keeps this session's chat (M4-08), in memory only: it's gone when the app closes,
+ * It also keeps this session's chat (M4-09), in memory only: it's gone when the app closes,
  * and the server's history is where past questions are kept.
  */
 import type { AskReply, Source } from "../api/client";

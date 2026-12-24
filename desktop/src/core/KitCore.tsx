@@ -1,5 +1,5 @@
 /**
- * Kit's core ring (M4-09). Idle, it breathes; listening, the ring fills and pulses; thinking,
+ * Kit's core ring (M4-10). Idle, it breathes; listening, the ring fills and pulses; thinking,
  * two rings turn; speaking, the centre beats in Kit's amber. Motion stops under reduce-motion,
  * and each state still reads from its shape and colour alone.
  */

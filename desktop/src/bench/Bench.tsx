@@ -110,7 +110,7 @@ export function Bench({
   // Native child webviews in the app; iframes in a plain browser (npm run dev).
   const tabHost = useMemo(() => (isTauri() ? tauriTabHost() : null), []);
   const [server, setServer] = useState<ServerState>("checking");
-  /** Where every window sits (M4-07), saved so it survives a restart. */
+  /** Where every window sits (M4-08), saved so it survives a restart. */
   const [layout, setLayout] = useState<Layout>(() => loadLayout());
   /** True while a window is being dragged or resized: native pages hide until it ends. */
   const [gesture, setGesture] = useState(false);
@@ -125,7 +125,7 @@ export function Bench({
   const [muted, setMuted] = useState(() => loadMuted());
   /** Seconds from the answer appearing to Kit's voice starting (PRD F-5: under 1.5). */
   const [voiceDelay, setVoiceDelay] = useState<number | null>(null);
-  /** True while Kit's voice is playing, for the core (M4-09). */
+  /** True while Kit's voice is playing, for the core (M4-10). */
   const [speaking, setSpeaking] = useState(false);
   const speakingRun = useRef(0);
   /** The startup check's lines while it shows, else null. */

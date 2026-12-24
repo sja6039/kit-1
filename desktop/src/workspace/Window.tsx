@@ -1,5 +1,5 @@
 /**
- * One window on Kit's desktop (M4-07): a title bar to drag it by, buttons to hide and
+ * One window on Kit's desktop (M4-08): a title bar to drag it by, buttons to hide and
  * maximize it, and a corner to resize it from. Where it sits is the layout's business;
  * this component only turns pointer moves into new rects.
  */

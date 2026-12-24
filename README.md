@@ -98,6 +98,27 @@ The main screen is a desktop of windows (desk video, chat, docs, notes, history,
 
 Kit's core, the ring by the wordmark and on the taskbar, shows what it's doing: it breathes when ready, pulses while listening (and the screen's edge glows), spins while thinking, and beats amber while speaking. "Kit online" shows for a moment the first time the server answers.
 
+### Install it on Windows
+
+`npm run tauri dev` is for working on the app. To use Kit day to day, build the installer once and run it:
+
+```sh
+cd desktop
+npm install
+npm run tauri build    # a few minutes the first time
+```
+
+That leaves `desktop/src-tauri/target/release/bundle/nsis/KIT-1_0.1.0_x64-setup.exe`. Run it:
+
+- It installs for your Windows user only, so it doesn't need admin rights. KIT-1 then appears in the Start menu.
+- The installer isn't code-signed, so Windows SmartScreen warns the first time: choose **More info**, then **Run anyway**.
+- The installed app keeps its own settings, apart from `tauri dev`'s: enter the server address and token once more.
+- **Start with Windows:** press Win+R, type `shell:startup`, and put a shortcut to KIT-1 in that folder.
+- **Update:** `git pull`, `npm run tauri build` again, then run the new installer. Settings are kept.
+- **Uninstall:** Windows Settings, then Apps.
+- Don't run the installed app and `tauri dev` at the same time: they'd fight over the hotkey and the camera.
+- The installed app has no developer console (right-click, Inspect). For diagnosing, use `tauri dev`.
+
 ## Tests and checks
 
 Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only accepts PRs that pass. The commands to run them yourself are in [docs/contributing.md](docs/contributing.md#checks-before-every-pr).
@@ -115,6 +136,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | A ⚠ SAFETY box above the answer, spoken before it |
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Countdown list, reminders shown and spoken, sent with each question, warns before closing |
 | Project notebook | Start and switch projects, note and search by voice; `/notes` and `/projects` | Notes window (N): by project, search, edit, delete |
+| Follow-up questions | The session's last 6 questions, answers and boxes go to Claude as text with each question; kept in memory only, forgotten on DELETE /history | Nothing to do: "and the one next to it?" just works until the app restarts |
 | History | Saved and searchable (`GET /history`) | History window (H) with search |
 
 Known gaps (2026-12-17): the server runs on the dev container until it's started in the Kit container with `docker compose` ([docs/new-kit-host.md](docs/new-kit-host.md#7-run-the-kit-server)). The app uses Tauri's default icon until Kit has its own.

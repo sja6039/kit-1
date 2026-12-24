@@ -1,5 +1,5 @@
 /**
- * "Kit online" (M4-09): a short check shown once per app run, the first time the server
+ * "Kit online" (M4-10): a short check shown once per app run, the first time the server
  * answers, so Sam knows at a glance that everything came up. It fades on its own.
  */
 import { KitCore } from "../core/KitCore";

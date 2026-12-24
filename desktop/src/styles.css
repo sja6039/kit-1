@@ -45,7 +45,7 @@ body {
   font-size: 12px;
 }
 
-/* --- The desktop of windows (M4-07) --------------------------------------------------- */
+/* --- The desktop of windows (M4-08) --------------------------------------------------- */
 
 /* Windows are placed in % of the desk and inset by half the gap, so neighbours never touch. */
 .desk {
@@ -740,7 +740,7 @@ body {
   }
 }
 
-/* --- Chat bubbles (M4-08): Sam on the right, Kit on the left, safety first in red ---------- */
+/* --- Chat bubbles (M4-09): Sam on the right, Kit on the left, safety first in red ---------- */
 
 .chat {
   display: flex;
@@ -895,7 +895,7 @@ body {
   }
 }
 
-/* --- Kit's core, the listening edge, the startup check, lock-on (M4-09) ------------------ */
+/* --- Kit's core, the listening edge, the startup check, lock-on (M4-10) ------------------ */
 
 .kit-core {
   flex-shrink: 0;

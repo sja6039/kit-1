@@ -1,5 +1,5 @@
 /**
- * This session's questions and answers as chat bubbles (M4-08): Sam's on the right, Kit's on
+ * This session's questions and answers as chat bubbles (M4-09): Sam's on the right, Kit's on
  * the left, and a safety note in its own red bubble before the answer it belongs to. While
  * Kit listens or thinks, a pending bubble shows where the next message will land.
  */
