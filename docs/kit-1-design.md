@@ -529,6 +529,15 @@ So `vision/track.py` no longer uses CSRT. Each box keeps its part's snapshot and
 - **Logs:** the server logs `box lost …` and `box found again …` with match scores (numbers only, never images), for tuning on Sam's desk.
 - `opencv-python-headless` replaces `opencv-contrib-python-headless`: CSRT was the only contrib feature used.
 
+### Decision: Kit installs as an unsigned, per-user NSIS installer built at the desk (2026-12-24)
+
+So Sam can run Kit as an app instead of through `npm run tauri dev`.
+
+- **NSIS only, per user** (`bundle.targets: ["nsis"]`, `installMode: "currentUser"`): no admin rights needed. The MSI target needs the WiX toolset and adds nothing for one machine.
+- **Not code-signed.** A certificate costs money every year (outside the API budget, so it's Sam's call). For one personal machine, clicking past SmartScreen once is fine.
+- **Built on Sam's PC** with `npm run tauri build`, not in CI. CI runs only on PRs, and an installer per PR would add minutes for nothing. The Rust toolchain is already there for `tauri dev`.
+- **Not yet:** an autostart setting (`tauri-plugin-autostart`) and a single-instance guard (`tauri-plugin-single-instance`). Both are Rust dependencies whose `Cargo.lock` changes need a Rust toolchain, which the dev container doesn't have. Until then, the README describes the Startup-folder shortcut, and the rule is: don't run the installed app and `tauri dev` together.
+
 ### Decision: cache the prompt, finish in one round when tools only act, keep answers short (2026-12-24)
 
 Sam's first desk session felt slow and the answers ran long. Timed on real questions:
