@@ -628,6 +628,15 @@ M4-07. Sam asked for the look to feel "slightly futuristic but still minimal" an
 - Set aside: Arc cyan (one accent; Kit's words and the app look the same), Phosphor green (boxes vanish on green mats and PCBs), Plasma violet, and amber on a cooler base (amber and the safety red sit too close).
 - To undo: put the old values back in `theme/theme.ts`; components only read the variables.
 
+### Decision: the firefly is Kit's logo (2026-12-24)
+
+Sam picked it from five rounds of options (K monograms, bench tools, animals, then eight fireflies): the "classic" firefly, with a cyan body and wings and a glowing amber tail.
+
+- **Why a firefly:** it's an animal that is an indicator light. It lights up, as Kit does when it listens, and the colours keep their theme jobs: amber is the light (Kit), cyan is the body (the app).
+- **Files:** `docs/brand/kit-logo.svg` is the mark on its own; `docs/brand/kit-icon.svg` is the same mark on a dark rounded tile, the source of every app and installer icon. The tile keeps it readable on light and dark taskbars; it still reads at 16 px.
+- **Regenerating the icons:** from `desktop/`, `npx tauri icon ../docs/brand/kit-icon.svg -o <scratch>`, then copy over only the files already in `src-tauri/icons/` (the Android, iOS and 64 px outputs aren't used).
+- **Not changed:** the app's header keeps the "KIT-1" wordmark and the animated core ring; the logo doesn't replace the core.
+
 ### Decision: the main screen is a desktop of windows Sam arranges (2026-12-24)
 
 M4-08. Sam asked for the main page to work "more like a Linux desktop", where frames can be dragged and resized. The fixed grid (video, answer column, a side panel one at a time) becomes six windows on a desk: desk video, chat, docs, notes, history and timers.

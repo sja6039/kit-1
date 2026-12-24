@@ -1,0 +1,15 @@
+<!-- KIT-1 logo: the firefly (Decision 2026-12-24 in docs/kit-1-design.md). Amber is the light (Kit), cyan the body (the app). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="1024" height="1024" role="img" aria-label="KIT-1 app icon">
+  <rect width="64" height="64" rx="14" fill="#080c11"/>
+  <g transform="translate(6.4 6.4) scale(0.8)">
+  <circle cx="32" cy="44" r="20" fill="#ffb000" fill-opacity="0.1"/>
+  <circle cx="32" cy="44" r="14.5" fill="#ffb000" fill-opacity="0.2"/>
+  <ellipse cx="20.5" cy="25" rx="11" ry="5.5" fill="#4cc9f0" fill-opacity="0.18" stroke="#4cc9f0" stroke-width="2.5" transform="rotate(-28 20.5 25)"/>
+  <ellipse cx="43.5" cy="25" rx="11" ry="5.5" fill="#4cc9f0" fill-opacity="0.18" stroke="#4cc9f0" stroke-width="2.5" transform="rotate(28 43.5 25)"/>
+  <path d="M29.5 9Q27 4 22 3M34.5 9Q37 4 42 3" fill="none" stroke="#4cc9f0" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="32" cy="12" r="5" fill="#4cc9f0"/>
+  <ellipse cx="32" cy="24" rx="5.5" ry="7" fill="#4cc9f0"/>
+  <ellipse cx="32" cy="43" rx="8" ry="11" fill="#ffb000"/>
+  <path d="M25.5 40H38.5M25.5 46H38.5" stroke="#080c11" stroke-opacity="0.3" stroke-width="1.5"/>
+  </g>
+</svg>

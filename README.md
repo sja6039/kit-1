@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/kit-icon.svg" width="120" alt="KIT-1 logo: a firefly with a cyan body and a glowing amber tail"></p>
+
 # KIT-1
 
 A voice and vision assistant for an electronics desk: you ask out loud, it looks at the desk, answers and explains, boxes the parts it means, opens their datasheets, and flags anything unsafe. It answers to **"Kit"**.

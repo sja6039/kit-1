@@ -82,8 +82,10 @@ kit-1/
       video/                # (M2-02) live camera feed, question frame, box overlay
     src-tauri/              # Rust: the window and the global-shortcut plugin; nothing else
       tauri.conf.json       # window, security policy (CSP), bundle
+      icons/                # app and installer icons, generated from docs/brand/kit-icon.svg
       capabilities/         # what the web app may ask Rust to do; core only for now
   docs/                     # one doc per job (see README Guides)
+    brand/                  # the firefly logo (kit-logo.svg) and app icon source (kit-icon.svg)
   scripts/                  # typed questions and test-set runs (call Claude; cost money)
     ask_claude.py           # ask Claude a typed question through the server's code
   .github/
