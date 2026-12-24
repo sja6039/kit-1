@@ -151,6 +151,8 @@ Claude finds a part once; then an OpenCV tracker on the server follows that patc
 
 ### Decision: style C (bench instrument), kept minimal (2026-12-16)
 
+> Replaced on 2026-12-24 by "Ice + Amber" (below).
+
 Sam picked the bench instrument look and asked to keep it minimal: dark graphite, an amber accent, monospace readouts, one slim status line instead of readout tiles, and the live video taking most of the screen. All colors and type live in one theme file.
 
 - Set aside: the sci-fi HUD (A) and the light, clean style (B); both stay on the look options page.
@@ -469,6 +471,8 @@ The server sends boxes in pixels of the frame the app sent. The app keeps that f
 
 ### Decision: notes are fixed in a side panel, one panel at a time (2026-12-18)
 
+> Replaced on 2026-12-24 by "the main screen is a desktop of windows" (below): notes and history are now windows.
+
 The notes panel (N) takes the history panel's column, and only one of them is open at a time, so the video and answer keep their space.
 
 - It opens on the current project, with ALL PROJECTS one click away.
@@ -603,6 +607,62 @@ M4-04. The SETUP button is now SETTINGS. The first run still shows only the conn
 - **Speak the "why":** when off, Kit reads the answer up to its "Why:" line and only shows the rest. It doesn't affect safety notes: those are said first, whatever the setting.
 - **Effort:** `/ask` takes an optional `effort`. The app sends it only when Sam has picked one; "server default" sends none, so `KIT_CLAUDE_EFFORT` applies as before. The server accepts only `low`, `medium` and `high`: `xhigh` and `max` cost several times more per question, so only the server's `.env` can choose them. Changing effort between questions costs a fresh prompt cache for the next question (the cache is keyed on the request settings).
 - **Delete history** stays where it was, still asking twice.
+
+### Decision: Ice + Amber, the bench instrument evolved toward a minimal HUD (2026-12-24)
+
+M4-07. Sam asked for the look to feel "slightly futuristic but still minimal" and picked Ice + Amber from five palettes on the redesign mockup (claude.ai canvas "KIT-1 UI redesign mockup"). This replaces "style C" above.
+
+| Token | Value | Job |
+|---|---|---|
+| `background` | `#080c11` | Blue-black, cooler than graphite so both accents stand out |
+| `surface` / `raised` / `border` | `#0f151c` / `#1b242e` / `#24313d` | Windows and panels; cards, chips and Sam's bubbles; hairlines |
+| `accent` / `accentBright` | `#4cc9f0` / `#8fdcf5` | Ice cyan: the app itself (wordmark, focus, controls, timers, the core) |
+| `kit` / `kitText` | `#ffb000` / `#ffd27a` | Amber: only Kit (its boxes; its words in the lighter shade) |
+| `danger` | `#ff5a4a` | Safety only, a purer red so it never reads as amber |
+| `ok` | `#4fd1b5` | "Server connected" only |
+
+- Fonts: IBM Plex Sans for reading (replacing Plex Sans Condensed, which was cramped in long answers), IBM Plex Mono for readouts, and Chakra Petch only for the wordmark and big numbers. All three are bundled from `@fontsource`, because the CSP blocks font CDNs.
+- Two accents with separate jobs, so a glance tells who is "speaking": cyan is the app, amber is Kit. Cyan and red-orange also differ in lightness, so the safety colour holds up for colour-blind viewers.
+- Every text and background pair is in `textOnBackgroundPairs` and tested for 4.5:1, including the dark labels on amber, cyan and red box fills.
+- Trade-off: a strong cyan can glare in a dim workshop, so it stays on thin lines, small text and the core; big areas stay dark, and long text stays warm.
+- Set aside: Arc cyan (one accent; Kit's words and the app look the same), Phosphor green (boxes vanish on green mats and PCBs), Plasma violet, and amber on a cooler base (amber and the safety red sit too close).
+- To undo: put the old values back in `theme/theme.ts`; components only read the variables.
+
+### Decision: the main screen is a desktop of windows Sam arranges (2026-12-24)
+
+M4-08. Sam asked for the main page to work "more like a Linux desktop", where frames can be dragged and resized. The fixed grid (video, answer column, a side panel one at a time) becomes six windows on a desk: desk video, chat, docs, notes, history and timers.
+
+- **Moving:** drag by the title bar; resize from the bottom-right corner; drop with the pointer on the left or right edge to fill that half, or on the top edge to fill the desk; double-click the title bar or press its square to maximize and restore. Windows land on an 8 px grid and never shrink below 240 x 140 px. At least 64 px of a title bar stays on the desk, so a window can't be lost off screen.
+- **Taskbar:** shows and hides windows, and holds the push-to-talk hint and three saved layouts: Solder (big video, chat, timers and notes), Research (docs beside chat, video below) and Review (video, notes, history, chat). Ctrl+1/2/3 switch between them; H and N still show and hide history and notes.
+- **The desk video can't be hidden** (PRD F-2 keeps it on screen), only moved, resized or covered.
+- **Kept in local storage** (`kit.workspace`) as fractions of the desk, so a layout still fits after F11 or on another monitor. A damaged window falls back to its default on its own.
+- **Docs pages follow their window.** They are native child webviews that draw above the app's HTML, so they hide while the docs window is hidden, while any window in front overlaps it, and while a window is being dragged or resized, then come back in the window's new place.
+- **Shown when needed:** opening a page (Kit's or a source link) shows the docs window, and a reminder that fires shows the timers window.
+- Hand-written rather than a library (`react-grid-layout`, `dockview`): a grid or docking library fights free placement and overlapping windows, and the whole thing is about 300 lines of tested geometry in `workspace/layout.ts`.
+- Trade-off: more for Sam to arrange, and a window can be put where it covers the video; Ctrl+1 puts everything back.
+- Set aside: a System window (GPU, Whisper and budget readouts) from the mockup, which needs a server endpoint first.
+- To undo: Bench went back to a fixed grid in earlier versions; nothing outside `bench/` and `workspace/` depends on the windows.
+
+### Decision: the session reads as chat bubbles, kept in memory only (2026-12-24)
+
+M4-09. The chat window replaces "YOU ASKED / KIT", which showed only the last question, with every exchange of the session as bubbles.
+
+- Sam's questions on the right, in a dark bubble, as Whisper heard them. Kit's answers on the left in amber, with the "Why:" line split off below in a quieter colour, source chips that open in the docs window, and the cost (and, on the newest answer, how soon the voice started).
+- A safety note gets its own red bubble before the answer it belongs to, matching the order it's spoken in (PRD F-8). "Not answered" messages and errors are small centred bubbles, so a failed question still shows in the flow.
+- While the key is held a dashed bubble counts the seconds; after release Kit shows three dots until the answer lands. The newest bubble is scrolled into view.
+- The chat lives in the conversation reducer, in memory only, capped at 80 bubbles. Closing the app clears it; past questions are in the history window, from the server's database (rule 2 is unchanged: nothing new is stored).
+- Set aside for now: the camera frame as a thumbnail in Kit's bubble (it would keep an image in memory for the whole session), timer chips inside the bubble, and lighting up the sentence being spoken.
+
+### Decision: Kit's core is the one animated thing, and listening lights the screen's edge (2026-12-24)
+
+M4-10, the "assistant moments" from the redesign mockup.
+
+- **The core:** a small ring by the wordmark and on the taskbar. Idle it breathes slowly; listening it thickens and pulses; thinking a short arc spins with a dashed inner ring turning the other way; speaking the centre beats in Kit's amber. Everything else on screen stays still, so the core reads from across the desk. Speaking runs from the first sound to the end of Kit's voice, reminders included.
+- **Listening edge:** while the hotkey is held, the whole screen's edge glows cyan, so Sam knows Kit is listening with his eyes on the work.
+- **"Kit online":** the first time the server answers in an app run, a short check (server connected, timers running, voice on or muted) shows for 2.6 seconds and fades, and Kit says "Kit online." unless muted. It doesn't repeat after the settings screen.
+- **Lock-on:** a new box closes in from a little larger and a scan line sweeps it once, so a box that just appeared catches the eye. Boxes that follow their part don't replay it.
+- **Reduce motion:** under Windows' reduce-motion setting every one of these stops; each core state still differs in shape and colour.
+- Set aside: the video zooming in on a locked part (it would change what Sam sees from what Kit saw), sound effects for each state, and the "Hey Kit" wake word (still a Stage 5 PRD change).
 
 ## Gotchas
 

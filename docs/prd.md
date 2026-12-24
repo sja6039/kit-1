@@ -2,7 +2,7 @@
 
 What Kit must do, what it won't, and the rules for building it without stopping to ask at every step.
 
-> **Status (2026-12-16):** agreed with Sam, including his answers on interface, hardware, abilities, live video and look. Day-to-day status lives in the [README](../README.md#status-and-known-gaps).
+> **Status (2026-12-24):** agreed with Sam, including his answers on interface, hardware, abilities, live video and look; the look and the main screen changed on 2026-12-24 (Interface, below). Day-to-day status lives in the [README](../README.md#status-and-known-gaps).
 
 ## Goal
 
@@ -38,7 +38,8 @@ These are out of scope. Don't build them unless this doc changes.
 - **Kit gets its own monitor, full screen**: live video, boxes, answer and tabs are always visible, like a bench instrument.
 - **Live video, always on:** the camera feed plays continuously, and highlight boxes sit on the live video, following parts as they move.
 - **Hold to talk:** hold the hotkey while speaking, release to send.
-- **Look:** the bench instrument style (option C), kept minimal: dark graphite, an amber accent, monospace readouts, very little chrome, and the video as the biggest thing on screen. Colors and type live in one theme file.
+- **Look (changed 2026-12-24, agreed with Sam):** the bench instrument style evolved toward a minimal HUD, "Ice + Amber": a blue-black background, ice cyan for the app itself (windows, controls, timers, Kit's core), amber only for Kit's words and the boxes it draws, red only for safety. Monospace readouts and a squared display face for the wordmark and big numbers; still little chrome, and the video is always on screen and the biggest window by default. Colors and type live in one theme file.
+- **A desktop of windows (2026-12-24):** the main screen is a set of windows (video, chat, docs, notes, history, timers) that Sam can drag, resize, snap to the screen's halves, hide and bring back, with saved layouts. The video window can't be closed. Kit's answers read as chat bubbles, back and forth.
 
 ## Features
 

@@ -4,8 +4,20 @@
  */
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createClient, KitError } from "../api/client";
+import { ChatLog } from "../chat/ChatLog";
+import { coreState } from "../core/core";
+import { KitCore } from "../core/KitCore";
+import { StartupCheck } from "../startup/StartupCheck";
 import { startRecording, type Recording } from "../audio/recorder";
 import { rescaleJpeg } from "../camera/camera";
 import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
@@ -18,19 +30,65 @@ import { DEFAULT_HOTKEY, hotkeyById, usePushToTalk } from "../ptt/hotkey";
 import { DEFAULT_PREFERENCES, type Preferences } from "../settings/preferences";
 import type { Settings } from "../settings/settings";
 import { loadMuted, saveMuted } from "../speech/mute";
-import { SpeechQueue, webAudioPlayer } from "../speech/queue";
+import { SpeechQueue, webAudioPlayer, type SayOptions } from "../speech/queue";
 import { sentences, withoutWhy } from "../speech/sentences";
 import { TabPanel } from "../tabs/TabPanel";
 import { tauriTabHost } from "../tabs/host";
 import { initialTabs, tabsReducer } from "../tabs/tabs";
 import { TimerList } from "../timers/TimerList";
 import type { TimerStore } from "../timers/store";
+import {
+  isCovered,
+  loadLayout,
+  place,
+  presetLayout,
+  raise,
+  saveLayout,
+  setShown,
+  snapZone,
+  toggleMaximized,
+  toggleShown,
+  zoneRect,
+  type Layout,
+  type LayoutName,
+  type Rect,
+  type Size,
+  type WindowId,
+} from "../workspace/layout";
+import { Window } from "../workspace/Window";
 import { safetyNote, tabsToOpen } from "./actions";
 import { conversationReducer, initialConversation } from "./conversation";
+
+/** Window titles, as on the title bars and the taskbar. */
+const TITLES: Record<WindowId, string> = {
+  video: "DESK",
+  chat: "CHAT",
+  docs: "DOCS",
+  notes: "NOTES",
+  history: "HISTORY",
+  timers: "TIMERS",
+};
+const TASKBAR: readonly { id: WindowId; label: string }[] = [
+  { id: "video", label: "DESK" },
+  { id: "chat", label: "CHAT" },
+  { id: "docs", label: "DOCS" },
+  { id: "notes", label: "NOTES (N)" },
+  { id: "history", label: "HISTORY (H)" },
+  { id: "timers", label: "TIMERS" },
+];
+const LAYOUT_BUTTONS: readonly { name: LayoutName; label: string; key: string }[] = [
+  { name: "solder", label: "SOLDER", key: "1" },
+  { name: "research", label: "RESEARCH", key: "2" },
+  { name: "review", label: "REVIEW", key: "3" },
+];
 
 /** One ID per app run: groups follow-up questions (F-6). Restarting the app starts fresh. */
 const SESSION_ID = crypto.randomUUID();
 const HEALTH_EVERY_MS = 15_000;
+/** Long enough to read three short lines, short enough not to be in the way. */
+const STARTUP_SHOWN_MS = 2600;
+/** "Kit online" shows once per app run, not each time the bench opens again after settings. */
+let greeted = false;
 
 type ServerState = "checking" | "connected" | "unreachable";
 
@@ -52,8 +110,13 @@ export function Bench({
   // Native child webviews in the app; iframes in a plain browser (npm run dev).
   const tabHost = useMemo(() => (isTauri() ? tauriTabHost() : null), []);
   const [server, setServer] = useState<ServerState>("checking");
-  /** The side panel, if one is open: one at a time beside the answer. */
-  const [panel, setPanel] = useState<"history" | "notes" | null>(null);
+  /** Where every window sits (M4-08), saved so it survives a restart. */
+  const [layout, setLayout] = useState<Layout>(() => loadLayout());
+  /** True while a window is being dragged or resized: native pages hide until it ends. */
+  const [gesture, setGesture] = useState(false);
+  const desk = useRef<HTMLDivElement>(null);
+  const [deskSize, setDeskSize] = useState<Size>({ width: 0, height: 0 });
+  const { reminders } = useSyncExternalStore(timers.subscribe, timers.getSnapshot);
   /** Bumped after each answer, so the notes panel picks up a note Kit just added. */
   const [answers, setAnswers] = useState(0);
   const [listeningSeconds, setListeningSeconds] = useState(0);
@@ -62,6 +125,11 @@ export function Bench({
   const [muted, setMuted] = useState(() => loadMuted());
   /** Seconds from the answer appearing to Kit's voice starting (PRD F-5: under 1.5). */
   const [voiceDelay, setVoiceDelay] = useState<number | null>(null);
+  /** True while Kit's voice is playing, for the core (M4-10). */
+  const [speaking, setSpeaking] = useState(false);
+  const speakingRun = useRef(0);
+  /** The startup check's lines while it shows, else null. */
+  const [startup, setStartup] = useState<string[] | null>(null);
   const speech = useMemo(
     () => new SpeechQueue((text, signal) => client.speak(text, signal), webAudioPlayer()),
     [client],
@@ -97,6 +165,33 @@ export function Bench({
     tracking.current = session;
   }
 
+  // Windows are placed in fractions of the desk, but dragged in pixels: follow its size.
+  useEffect(() => {
+    const element = desk.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setDeskSize({ width: element.clientWidth, height: element.clientHeight });
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  // Save the layout once a drag or resize ends (not on every pointer move).
+  useEffect(() => {
+    if (!gesture) saveLayout(layout);
+  }, [layout, gesture]);
+
+  function openTab(tab: { url: string; title: string }) {
+    dispatchTabs({ type: "open", ...tab });
+    setLayout((current) => setShown(current, "docs", true));
+  }
+
+  function applyLayout(name: LayoutName) {
+    setLayout(presetLayout(name));
+  }
+
   // Leaving the bench stops following boxes.
   useEffect(() => {
     const sessions = tracking;
@@ -105,13 +200,50 @@ export function Bench({
     };
   }, []);
 
+  /** Speaks through the queue and keeps `speaking` true from the first sound to the end. */
+  function talk(lines: readonly string[], options: SayOptions = {}): Promise<void> {
+    const run = ++speakingRun.current;
+    return speech
+      .say(lines, {
+        ...options,
+        onStart: () => {
+          if (run === speakingRun.current) setSpeaking(true);
+          options.onStart?.();
+        },
+      })
+      .finally(() => {
+        if (run === speakingRun.current) setSpeaking(false);
+      });
+  }
+
+  // The first time the server answers in this app run: "Kit online", said unless muted.
+  const greet = useEffectEvent(() => {
+    const running = timers.getSnapshot().running.length;
+    setStartup([
+      "SERVER CONNECTED",
+      running === 0
+        ? "NO TIMERS RUNNING"
+        : `${String(running)} TIMER${running === 1 ? "" : "S"} RUNNING`,
+      muted ? "VOICE MUTED" : "VOICE ON",
+    ]);
+    setTimeout(() => {
+      setStartup(null);
+    }, STARTUP_SHOWN_MS);
+    if (!muted) void talk(["Kit online."]);
+  });
+
   useEffect(() => {
     let current = true;
     const check = () => {
       client
         .health()
         .then(() => {
-          if (current) setServer("connected");
+          if (!current) return;
+          setServer("connected");
+          if (!greeted) {
+            greeted = true;
+            greet();
+          }
         })
         .catch(() => {
           if (current) setServer("unreachable");
@@ -134,8 +266,10 @@ export function Bench({
   );
 
   // A reminder is spoken when it fires (PRD F-9). Muted, Kit only shows it (F-5).
+  // It also brings the timers window forward, so a reminder can't go unseen behind others.
   const speakReminder = useEffectEvent((label: string) => {
-    if (!muted) void speech.say([`Reminder: ${label}`]);
+    setLayout((current) => setShown(current, "timers", true));
+    if (!muted) void talk([`Reminder: ${label}`]);
   });
   useEffect(
     () =>
@@ -156,7 +290,7 @@ export function Bench({
     setVoiceDelay(null);
     if (muted || lines.length === 0) return;
     const shownAt = performance.now();
-    void speech.say(lines, {
+    void talk(lines, {
       onStart: () => {
         setVoiceDelay((performance.now() - shownAt) / 1000);
       },
@@ -213,7 +347,7 @@ export function Bench({
         const note = safetyNote(reply.actions);
         const spoken = preferences.speakWhy ? reply.text : withoutWhy(reply.text);
         speakAnswer([...(note ? [note] : []), ...sentences(spoken)]);
-        for (const tab of tabsToOpen(reply.actions)) dispatchTabs({ type: "open", ...tab });
+        for (const tab of tabsToOpen(reply.actions)) openTab(tab);
       }
     } catch (problem) {
       dispatch({
@@ -242,6 +376,7 @@ export function Bench({
 
   const toggleMuteFromKey = useEffectEvent(toggleMute);
   const clearBoxesFromKey = useEffectEvent(clearBoxes);
+  const layoutFromKey = useEffectEvent(applyLayout);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -252,20 +387,25 @@ export function Bench({
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement
       ) {
-        if (event.key === "Escape") setPanel(null);
         return;
       }
+      const layoutKey = LAYOUT_BUTTONS.find((button) => button.key === event.key);
+      if (event.ctrlKey && layoutKey) {
+        event.preventDefault();
+        layoutFromKey(layoutKey.name);
+        return;
+      }
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
       if (event.key === "F11") {
         event.preventDefault();
         void toggleFullscreen();
       } else if (event.key === "m" || event.key === "M") {
         toggleMuteFromKey();
       } else if (event.key === "h" || event.key === "H") {
-        setPanel((open) => (open === "history" ? null : "history"));
+        setLayout((current) => toggleShown(current, "history"));
       } else if (event.key === "n" || event.key === "N") {
-        setPanel((open) => (open === "notes" ? null : "notes"));
+        setLayout((current) => toggleShown(current, "notes"));
       } else if (event.key === "Escape") {
-        setPanel(null);
         clearBoxesFromKey();
       }
     };
@@ -275,9 +415,47 @@ export function Bench({
     };
   }, []);
 
+  const front = layout.order[layout.order.length - 1];
+
+  /** Everything a window needs from the desk, so each window below only says what it holds. */
+  function frame(id: WindowId) {
+    const window = layout.windows[id];
+    return {
+      title: TITLES[id],
+      rect: window.rect,
+      z: layout.order.indexOf(id) + 1,
+      focused: front === id,
+      desk: deskSize,
+      maximized: window.restore !== null,
+      onFocus: () => {
+        setLayout((current) => raise(current, id));
+      },
+      onPlace: (rect: Rect) => {
+        setLayout((current) => place(current, id, rect));
+      },
+      onDrop: (point: { x: number; y: number }) => {
+        const zone = snapZone(point, deskSize);
+        if (zone) setLayout((current) => place(current, id, zoneRect(zone)));
+      },
+      onHide:
+        id === "video"
+          ? undefined
+          : () => {
+              setLayout((current) => setShown(current, id, false));
+            },
+      onToggleMaximized: () => {
+        setLayout((current) => toggleMaximized(current, id));
+      },
+      onGesture: setGesture,
+    };
+  }
+
+  const shown = (id: WindowId) => layout.windows[id].shown;
+
   return (
     <div className="app">
       <header className="status-line">
+        <KitCore state={coreState(state.phase, speaking)} />
         <h1 className="wordmark">KIT-1</h1>
         <span className="mono muted">BENCH ASSISTANT</span>
         <span className={`mono status ${server === "connected" ? "ok" : "muted"}`}>
@@ -295,121 +473,125 @@ export function Bench({
         >
           {muted ? "MUTED (M)" : "VOICE ON (M)"}
         </button>
-        <button
-          className="button mono"
-          type="button"
-          aria-pressed={panel === "history"}
-          onClick={() => {
-            setPanel((open) => (open === "history" ? null : "history"));
-          }}
-        >
-          HISTORY (H)
-        </button>
-        <button
-          className="button mono"
-          type="button"
-          aria-pressed={panel === "notes"}
-          onClick={() => {
-            setPanel((open) => (open === "notes" ? null : "notes"));
-          }}
-        >
-          NOTES (N)
-        </button>
         <button className="button mono" type="button" onClick={onOpenSettings}>
           SETTINGS
         </button>
       </header>
 
-      <div className={`bench ${tabs.tabs.length > 0 ? "with-tabs" : ""}`}>
-        <VideoWell ref={videoWell} pinned={pinned} onClearBoxes={clearBoxes} />
+      <div ref={desk} className="desk">
+        <Window {...frame("video")}>
+          <VideoWell ref={videoWell} pinned={pinned} onClearBoxes={clearBoxes} />
+        </Window>
 
-        {tabs.tabs.length > 0 && (
-          <TabPanel state={tabs} dispatch={dispatchTabs} host={tabHost} covered={panel !== null} />
+        {shown("chat") && (
+          <Window {...frame("chat")}>
+            <ChatLog
+              messages={state.messages}
+              phase={state.phase}
+              listeningSeconds={listeningSeconds}
+              voiceDelay={voiceDelay}
+              onOpenSource={(source) => {
+                openTab({ url: source.url, title: source.title });
+              }}
+            />
+          </Window>
         )}
 
-        <section className="answer-column" aria-live="polite">
-          <TimerList timers={timers} />
-          {state.transcript && (
-            <>
-              <h2 className="mono label">YOU ASKED</h2>
-              <p className="transcript">{state.transcript}</p>
-            </>
-          )}
-          {state.answer && (
-            <>
-              {state.answer.safety && (
-                <div className="safety-callout" role="alert">
-                  <h2 className="mono label">⚠ SAFETY</h2>
-                  <p>{state.answer.safety}</p>
-                </div>
-              )}
-              <h2 className="mono label">KIT</h2>
-              <p className="answer-text">{state.answer.text}</p>
-              {state.answer.sources.length > 0 && (
-                <>
-                  <h2 className="mono label">SOURCES</h2>
-                  <ul className="sources">
-                    {state.answer.sources.map((source) => (
-                      <li key={source.url}>
-                        <button
-                          type="button"
-                          className="source mono"
-                          title={source.url}
-                          onClick={() => {
-                            dispatchTabs({ type: "open", url: source.url, title: source.title });
-                          }}
-                        >
-                          {source.title || new URL(source.url).hostname}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              <p className="mono muted cost">
-                ${state.answer.costUsd.toFixed(3)}
-                {voiceDelay !== null && ` · VOICE IN ${voiceDelay.toFixed(2)}s`}
-              </p>
-            </>
-          )}
-          {state.notice && (
-            <p
-              className={`notice ${state.notice.tone}`}
-              role={state.notice.tone === "error" ? "alert" : undefined}
-            >
-              {state.notice.message}
-            </p>
-          )}
-          {!state.transcript && !state.answer && !state.notice && (
-            <p className="mono muted">ASK KIT ANYTHING ABOUT YOUR BENCH.</p>
-          )}
-        </section>
+        {/* Always mounted, so open pages survive hiding the window; covered pages hide. */}
+        <div hidden={!shown("docs")}>
+          <Window {...frame("docs")}>
+            <TabPanel
+              state={tabs}
+              dispatch={dispatchTabs}
+              host={tabHost}
+              covered={gesture || isCovered(layout, "docs")}
+              placement={layout.windows.docs.rect}
+            />
+            {tabs.tabs.length === 0 && (
+              <p className="mono muted window-empty">PAGES KIT OPENS SHOW UP HERE.</p>
+            )}
+          </Window>
+        </div>
 
-        {panel === "history" && (
-          <HistoryPanel
-            client={client}
-            onClose={() => {
-              setPanel(null);
-            }}
-          />
+        {shown("notes") && (
+          <Window {...frame("notes")}>
+            <NotesPanel
+              client={client}
+              version={answers}
+              onClose={() => {
+                setLayout((current) => setShown(current, "notes", false));
+              }}
+            />
+          </Window>
         )}
-        {panel === "notes" && (
-          <NotesPanel
-            client={client}
-            version={answers}
-            onClose={() => {
-              setPanel(null);
-            }}
-          />
+
+        {shown("history") && (
+          <Window {...frame("history")}>
+            <HistoryPanel
+              client={client}
+              onClose={() => {
+                setLayout((current) => setShown(current, "history", false));
+              }}
+            />
+          </Window>
+        )}
+
+        {shown("timers") && (
+          <Window {...frame("timers")}>
+            <TimerList timers={timers} />
+            {reminders.length === 0 && (
+              <p className="mono muted window-empty">ASK KIT TO SET A TIMER.</p>
+            )}
+          </Window>
         )}
       </div>
 
-      <footer className={`mono footer phase-${state.phase}`}>
-        {state.phase === "listening"
-          ? `● LISTENING ${String(listeningSeconds)}s — RELEASE TO ASK`
-          : state.phase === "thinking"
-            ? "THINKING…"
-            : `HOLD ${hotkey.label} TO TALK · F11 FULL SCREEN`}
+      {/* The whole screen's edge glows while the key is held, seen from the corner of an eye. */}
+      {state.phase === "listening" && <div className="listen-edge" aria-hidden="true" />}
+      {startup && <StartupCheck lines={startup} />}
+
+      <footer className="taskbar mono">
+        <nav className="taskbar-group" aria-label="Windows">
+          {TASKBAR.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              className="task"
+              aria-pressed={shown(id)}
+              onClick={() => {
+                setLayout((current) =>
+                  id === "video" ? raise(current, id) : toggleShown(current, id),
+                );
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <span className={`talk phase-${state.phase}`}>
+          <KitCore state={coreState(state.phase, speaking)} size={22} />
+          {state.phase === "listening"
+            ? `● LISTENING ${String(listeningSeconds)}s — RELEASE TO ASK`
+            : state.phase === "thinking"
+              ? "THINKING…"
+              : `HOLD ${hotkey.label} TO TALK · F11 FULL SCREEN`}
+        </span>
+        <div className="taskbar-group" role="group" aria-label="Layouts">
+          {LAYOUT_BUTTONS.map(({ name, label, key }) => (
+            <button
+              key={name}
+              type="button"
+              className="task"
+              aria-pressed={layout.preset === name}
+              title={`Ctrl+${key}`}
+              onClick={() => {
+                applyLayout(name);
+              }}
+            >
+              {label} ^{key}
+            </button>
+          ))}
+        </div>
       </footer>
     </div>
   );
