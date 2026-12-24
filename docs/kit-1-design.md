@@ -614,6 +614,16 @@ M4-07. Sam asked for the main page to work "more like a Linux desktop", where fr
 - Set aside: a System window (GPU, Whisper and budget readouts) from the mockup, which needs a server endpoint first.
 - To undo: Bench went back to a fixed grid in earlier versions; nothing outside `bench/` and `workspace/` depends on the windows.
 
+### Decision: the session reads as chat bubbles, kept in memory only (2026-12-24)
+
+M4-08. The chat window replaces "YOU ASKED / KIT", which showed only the last question, with every exchange of the session as bubbles.
+
+- Sam's questions on the right, in a dark bubble, as Whisper heard them. Kit's answers on the left in amber, with the "Why:" line split off below in a quieter colour, source chips that open in the docs window, and the cost (and, on the newest answer, how soon the voice started).
+- A safety note gets its own red bubble before the answer it belongs to, matching the order it's spoken in (PRD F-8). "Not answered" messages and errors are small centred bubbles, so a failed question still shows in the flow.
+- While the key is held a dashed bubble counts the seconds; after release Kit shows three dots until the answer lands. The newest bubble is scrolled into view.
+- The chat lives in the conversation reducer, in memory only, capped at 80 bubbles. Closing the app clears it; past questions are in the history window, from the server's database (rule 2 is unchanged: nothing new is stored).
+- Set aside for now: the camera frame as a thumbnail in Kit's bubble (it would keep an image in memory for the whole session), timer chips inside the bubble, and lighting up the sentence being spoken.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

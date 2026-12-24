@@ -14,6 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createClient, KitError } from "../api/client";
+import { ChatLog } from "../chat/ChatLog";
 import { startRecording, type Recording } from "../audio/recorder";
 import { rescaleJpeg } from "../camera/camera";
 import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
@@ -434,62 +435,15 @@ export function Bench({
 
         {shown("chat") && (
           <Window {...frame("chat")}>
-            <section className="answer-column" aria-live="polite">
-              {state.transcript && (
-                <>
-                  <h2 className="mono label">YOU ASKED</h2>
-                  <p className="transcript">{state.transcript}</p>
-                </>
-              )}
-              {state.answer && (
-                <>
-                  {state.answer.safety && (
-                    <div className="safety-callout" role="alert">
-                      <h2 className="mono label">⚠ SAFETY</h2>
-                      <p>{state.answer.safety}</p>
-                    </div>
-                  )}
-                  <h2 className="mono label">KIT</h2>
-                  <p className="answer-text">{state.answer.text}</p>
-                  {state.answer.sources.length > 0 && (
-                    <>
-                      <h2 className="mono label">SOURCES</h2>
-                      <ul className="sources">
-                        {state.answer.sources.map((source) => (
-                          <li key={source.url}>
-                            <button
-                              type="button"
-                              className="source mono"
-                              title={source.url}
-                              onClick={() => {
-                                openTab({ url: source.url, title: source.title });
-                              }}
-                            >
-                              {source.title || new URL(source.url).hostname}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  <p className="mono muted cost">
-                    ${state.answer.costUsd.toFixed(3)}
-                    {voiceDelay !== null && ` · VOICE IN ${voiceDelay.toFixed(2)}s`}
-                  </p>
-                </>
-              )}
-              {state.notice && (
-                <p
-                  className={`notice ${state.notice.tone}`}
-                  role={state.notice.tone === "error" ? "alert" : undefined}
-                >
-                  {state.notice.message}
-                </p>
-              )}
-              {!state.transcript && !state.answer && !state.notice && (
-                <p className="mono muted">ASK KIT ANYTHING ABOUT YOUR BENCH.</p>
-              )}
-            </section>
+            <ChatLog
+              messages={state.messages}
+              phase={state.phase}
+              listeningSeconds={listeningSeconds}
+              voiceDelay={voiceDelay}
+              onOpenSource={(source) => {
+                openTab({ url: source.url, title: source.title });
+              }}
+            />
           </Window>
         )}
 

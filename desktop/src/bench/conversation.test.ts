@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_MESSAGES,
+  splitWhy,
   conversationReducer as reduce,
   initialConversation,
   type ConversationEvent,
@@ -33,6 +35,11 @@ describe("conversation", () => {
       transcript: "what's ohm's law?",
       answer: { text: "V = IR.", costUsd: 0.012, sources: [], safety: null },
       notice: null,
+      messages: [
+        { id: 1, from: "sam", text: "what's ohm's law?" },
+        { id: 2, from: "kit", text: "V = IR.", why: null, sources: [], costUsd: 0.012 },
+      ],
+      nextId: 3,
     });
   });
 
@@ -119,5 +126,67 @@ describe("conversation", () => {
     expect(state.answer?.sources).toEqual([
       { url: "https://www.ti.com/product/NE555", title: "NE555" },
     ]);
+  });
+});
+
+describe("chat", () => {
+  const ask = (text: string, actions: { type: string; [field: string]: unknown }[] = []) =>
+    [
+      { type: "pressed" },
+      { type: "released" },
+      {
+        type: "replied",
+        reply: { answered: true, transcript: `q ${text}`, text, actions, cost_usd: 0.01 },
+      },
+    ] as ConversationEvent[];
+
+  it("keeps every exchange of the session, back and forth", () => {
+    const state = run(...ask("one"), ...ask("two"));
+    expect(state.messages.map((m) => `${m.from}:${m.text}`)).toEqual([
+      "sam:q one",
+      "kit:one",
+      "sam:q two",
+      "kit:two",
+    ]);
+  });
+
+  it("puts a safety note in its own bubble before the answer", () => {
+    const state = run(...ask("Fine.", [{ type: "safety", message: "Unplug it first." }]));
+    expect(state.messages.map((m) => m.from)).toEqual(["sam", "safety", "kit"]);
+    expect(state.messages[1].text).toBe("Unplug it first.");
+  });
+
+  it("adds a notice bubble when a question isn't answered or fails", () => {
+    const state = run(
+      { type: "pressed" },
+      { type: "released" },
+      {
+        type: "replied",
+        reply: { answered: false, reason: "no_speech", message: "I didn't hear anything." },
+      },
+      { type: "pressed" },
+      { type: "released" },
+      { type: "failed", message: "Can't reach the Kit server." },
+    );
+    expect(state.messages).toEqual([
+      { id: 1, from: "notice", text: "I didn't hear anything.", tone: "info" },
+      { id: 2, from: "notice", text: "Can't reach the Kit server.", tone: "error" },
+    ]);
+  });
+
+  it("drops the oldest bubbles past the limit", () => {
+    const events = Array.from({ length: MAX_MESSAGES }, (_, i) => ask(String(i))).flat();
+    const state = run(...events);
+    expect(state.messages).toHaveLength(MAX_MESSAGES);
+    expect(state.messages[state.messages.length - 1].text).toBe(String(MAX_MESSAGES - 1));
+  });
+
+  it("splits the why from the answer", () => {
+    expect(splitWhy("220 ohms. Why: 3 V over 14 mA.")).toEqual({
+      said: "220 ohms.",
+      why: "Why: 3 V over 14 mA.",
+    });
+    expect(splitWhy("Just this.")).toEqual({ said: "Just this.", why: null });
+    expect(splitWhy("Why: only a reason.")).toEqual({ said: "Why: only a reason.", why: null });
   });
 });
