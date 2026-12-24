@@ -9,7 +9,9 @@ Nothing here stores or logs the text or the audio (CLAUDE.md rule 2).
 """
 
 import io
+import json
 import logging
+import os
 import re
 import threading
 import time
@@ -17,12 +19,15 @@ import wave
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
 
 # One /speak call is a sentence or a short answer; this is a generous ceiling.
 MAX_SPEAK_CHARACTERS = 2000
+# Piper's threads. One sentence uses little more than this; the rest of the CPU stays free for
+# /track and the rest of the server.
+MAX_VOICE_THREADS = 2
 
 # Units after a number, longest first so "kΩ" wins over "Ω" and "mAh" over "mA".
 # (singular, plural)
@@ -135,7 +140,9 @@ class PiperVoiceModel:
 
     def __init__(self, config: VoiceConfig) -> None:
         # Imported here so tests that never load a voice don't pay for onnxruntime.
+        import onnxruntime  # pyright: ignore[reportMissingTypeStubs]  # publishes no stubs
         from piper_tts import PiperVoice
+        from piper_tts.config import PiperConfig
         from piper_tts.download_voices import download_voice
 
         folder = config.model_dir / "piper"
@@ -145,9 +152,24 @@ class PiperVoiceModel:
         if not (folder / f"{name}.onnx").exists():
             logger.info("downloading Piper voice %s", name)
             name = download_voice(name, folder)
-        # download_dir: Piper otherwise fetches extra resources into the current folder, which
-        # in the Docker image is read-only for the server.
-        self._voice = PiperVoice.load(folder / f"{name}.onnx", download_dir=folder)
+        model = folder / f"{name}.onnx"
+        # Built here rather than with PiperVoice.load, which always uses onnxruntime's default
+        # options. Those pin each worker thread to a CPU, which an LXC container refuses, so the
+        # log fills with "pthread_setaffinity_np failed". A set thread count skips the pinning.
+        options: Any = onnxruntime.SessionOptions()  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        options.intra_op_num_threads = min(os.process_cpu_count() or 1, MAX_VOICE_THREADS)
+        options.inter_op_num_threads = 1
+        self._voice = PiperVoice(
+            session=onnxruntime.InferenceSession(
+                str(model), sess_options=options, providers=["CPUExecutionProvider"]
+            ),
+            config=PiperConfig.from_dict(
+                json.loads(model.with_name(f"{name}.onnx.json").read_text(encoding="utf-8"))
+            ),
+            # Piper otherwise fetches extra resources into the current folder, which in the
+            # Docker image is read-only for the server.
+            download_dir=folder,
+        )
         logger.info("voice %s ready in %.1fs", name, time.perf_counter() - started)
 
     @property
