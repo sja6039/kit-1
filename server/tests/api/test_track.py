@@ -1,10 +1,16 @@
 """WebSocket /track, end to end with generated frames (tests/vision/scenes.py)."""
 
+import asyncio
 import json
+import socket
+import threading
+import time
 from typing import Any
 
 import cv2
 import pytest
+import uvicorn
+import websockets
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
@@ -186,3 +192,36 @@ def test_frames_that_arent_jpeg_or_are_too_big_are_refused(frame: bytes, reason:
         error, _ = refused(ws)
 
     assert error["error"] == reason
+
+
+def test_a_real_server_accepts_websockets() -> None:
+    """The tests above run in-process; this one goes through uvicorn, as on the Kit container.
+
+    uvicorn needs a WebSocket library installed to serve /track at all (`websockets`).
+    """
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = uvicorn.Server(
+        uvicorn.Config(client().app, host="127.0.0.1", port=port, log_level="warning")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.02)
+    scene = Scene()
+
+    async def talk() -> dict[str, Any]:
+        async with websockets.connect(f"ws://127.0.0.1:{port}/track") as ws:
+            await ws.send(start(600, 300))
+            await ws.send(jpeg(Step(600, 300), scene))
+            return json.loads(await ws.recv())
+
+    try:
+        reply = asyncio.run(talk())
+    finally:
+        server.should_exit = True
+        thread.join(10)
+
+    assert reply["boxes"][0]["state"] == "tracking"
