@@ -2,7 +2,7 @@
 
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
-> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01 and M4-02 done; M4-04 in review.
+> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01, M4-02 and M4-04 done (tracking reworked after Sam's first desk test); M4-06 next, then M4-03.
 
 ## Stage 0: Setup
 
@@ -59,6 +59,7 @@ M0-01 needs the Proxmox host or `sudo`, so Sam does it; Claude writes [new-kit-h
 | M4-03 | Follow-up questions within a session | "And the one next to it?" works |
 | M4-04 | Settings screen: hotkey, camera, mute, speak the "why", effort, delete history | Every setting survives a restart |
 | M4-05 | Only if M3-04 missed 80%: local detector on the Titan Xp to tighten boxes | Test set hit rate 80% or better |
+| M4-06 | Make box tracking feel solid on Sam's desk. Sam, 2026-12-24: "definitely better than before but could still use some work. The boxes are constantly shaky". **Steady:** sub-pixel match peaks; angle held unless it really changes (hysteresis), so the box's size stops flickering; smoothing that's still quick when the part moves (e.g. a One Euro filter); an app-side glide matched to the update rate. **Lost less:** tune thresholds from the server's `box lost` / `box found again` logs on Sam's desk (numbers only, never images); add generated scenes for anything those logs show (focus hunting, glare, partly covered parts). Keep the rule: never box the wrong part | On a still board a box moves less than 1 px (generated scenes, measured); Sam says the boxes sit still and follow nudges, turns and shoves without LOST TRACK while the part is in view |
 
 ## Stage 5: Later (needs a PRD change first)
 
