@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VideoWell, type VideoWellHandle } from "./VideoWell";
 
 afterEach(cleanup);
@@ -115,6 +115,37 @@ describe("VideoWell boxes", () => {
     ],
     frame: { width: 1920, height: 1080 },
   };
+
+  it("puts boxes where the video really is, even when it overflows the well", async () => {
+    // The bug Sam photographed: a wide well, and a video element taller than it, centred and
+    // cropped. Boxes must follow the video's own box, not the well's.
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, width, height }) as DOMRect;
+    const rects = new Map<string, DOMRect>([
+      ["MAIN", rect(100, 50, 1580, 805)],
+      ["VIDEO", rect(100, 50 - 41, 1580, 1580 * (1080 / 1920))],
+    ]);
+    const spy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return rects.get(this.tagName) ?? rect(0, 0, 0, 0);
+      });
+    const centred = {
+      boxes: [{ label: "U1", x: 960 - 50, y: 540 - 25, w: 100, h: 50 }],
+      frame: { width: 1920, height: 1080 },
+    };
+    render(<VideoWell media={fakeMedia().media} pinned={centred} onClearBoxes={() => undefined} />);
+    await screen.findByText("● CAMERA ON");
+
+    const box = screen.getByText("U1").parentElement as HTMLElement;
+    // The video is 1580 wide, so 1920 px of frame are 1580 px on screen; its top is 41 px
+    // above the well's, which cuts it off.
+    const scale = 1580 / 1920;
+    expect(parseFloat(box.style.left)).toBeCloseTo(910 * scale);
+    expect(parseFloat(box.style.top)).toBeCloseTo(-41 + 515 * scale);
+    expect(parseFloat(box.style.width)).toBeCloseTo(100 * scale);
+    spy.mockRestore();
+  });
 
   it("draws labeled boxes over the video, scaled to the well", async () => {
     render(<VideoWell media={fakeMedia().media} pinned={pinned} onClearBoxes={() => undefined} />);

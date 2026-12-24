@@ -30,6 +30,29 @@ export interface VideoWellHandle {
 /** Pixels above a box needed to show its label there. */
 const LABEL_ROOM = 22;
 
+/** The video element's box in the well's pixels (from the well's padding edge). */
+interface VideoBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** Where `shown` sits inside `well`; the whole well when the video has no box yet. */
+export function measureVideo(well: HTMLElement, shown: HTMLElement): VideoBox {
+  const outer = well.getBoundingClientRect();
+  const inner = shown.getBoundingClientRect();
+  if (inner.width <= 0 || inner.height <= 0) {
+    return { left: 0, top: 0, width: well.clientWidth, height: well.clientHeight };
+  }
+  return {
+    left: inner.left - outer.left - well.clientLeft,
+    top: inner.top - outer.top - well.clientTop,
+    width: inner.width,
+    height: inner.height,
+  };
+}
+
 type Opened = { key: string; status: "on" } | { key: string; status: "failed"; problem: string };
 
 export function VideoWell({
@@ -54,16 +77,21 @@ export function VideoWell({
   const [opened, setOpened] = useState<Opened | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const well = useRef<HTMLElement>(null);
-  const [wellSize, setWellSize] = useState({ width: 0, height: 0 });
+  const [videoBox, setVideoBox] = useState<VideoBox>({ left: 0, top: 0, width: 0, height: 0 });
 
-  // Boxes are placed in the well's pixels, so follow its size (window resize, F11, tabs).
+  // Boxes go where the video element actually is in the well, measured rather than assumed:
+  // when the video's box and the well's differ (the window is resized to another shape, or a
+  // layout quirk makes the video overflow and get cropped), boxes placed by the well's size
+  // land beside their parts. Followed through window resizes, F11 and layout changes.
   useEffect(() => {
     const element = well.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
+    const shown = video.current;
+    if (!element || !shown || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      setWellSize({ width: element.clientWidth, height: element.clientHeight });
+      setVideoBox(measureVideo(element, shown));
     });
     observer.observe(element);
+    observer.observe(shown);
     return () => {
       observer.disconnect();
     };
@@ -128,7 +156,14 @@ export function VideoWell({
     [state],
   );
 
-  const placed = state === "on" && pinned ? placeBoxes(pinned, wellSize) : [];
+  const placed =
+    state === "on" && pinned
+      ? placeBoxes(pinned, videoBox).map((box) => ({
+          ...box,
+          left: box.left + videoBox.left,
+          top: box.top + videoBox.top,
+        }))
+      : [];
 
   return (
     <main className="video-well" ref={well}>
