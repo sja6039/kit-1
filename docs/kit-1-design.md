@@ -509,7 +509,7 @@ The browser WebSocket API, which the app's webview uses, can't set an `Authoriza
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
 - **No time zone database in the CUDA image:** Python's `zoneinfo` needs one, so `tzdata` is a server dependency and the zones load from it (`tests/test_timezones.py` checks this with the system database hidden).
-- **onnxruntime in LXC prints `pthread_setaffinity_np failed`** when Piper loads. It's harmless (the container limits which CPUs it may pin to) and Piper has no setting to stop it.
+- **onnxruntime in LXC prints `pthread_setaffinity_np failed`** with its default options, which pin each worker thread to a CPU the container won't allow. `PiperVoiceModel` builds its own session with `intra_op_num_threads` set (up to 2), which skips the pinning; any new onnxruntime model needs the same. faster-whisper's speech detector already sets its threads.
 - **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it. `nvidia-smi` showing "CUDA Version: 13.0" is the driver's ceiling, not a reason to use CUDA 13.
 - **Driver installers:** the host gets the full install (`--dkms --kernel-module-type=proprietary`); `--no-kernel-modules` is only ever run inside the container.
 - **Camera placement matters more than resolution:** overhead, looking straight down, with even light. An angled monitor webcam can't read resistor bands.
