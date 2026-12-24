@@ -102,4 +102,5 @@ def make_highlight() -> Tool:
             "additionalProperties": False,
         },
         run=run,
+        needs_reply=False,
     )

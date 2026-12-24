@@ -505,6 +505,21 @@ The browser WebSocket API, which the app's webview uses, can't set an `Authoriza
 - The app sends the next frame after each reply rather than on a timer, so the server never has a backlog and slow frames lower the rate instead of adding delay.
 - Errors use the same `{"error", "message"}` shape as HTTP, then close; the app reopens with new boxes.
 
+### Decision: cache the prompt, finish in one round when tools only act, keep answers short (2026-12-24)
+
+Sam's first desk session felt slow and the answers ran long. Timed on real questions:
+
+| Question | Before | After |
+|---|---|---|
+| "Which one is the chip?" with a frame (draws a box) | 8.3 s in 2 rounds, $0.061 | 2.4 s in 1 round, $0.012 |
+| "What's Ohm's law?" | 2.3 s, $0.027 | 1.3 s, $0.004 |
+
+- **Prompt caching.** The prompt and tool definitions (about 5,900 tokens) are the same for every question. They're cached for 1 hour (bench questions come minutes apart; a 1-hour write costs 2× input, reads cost 0.05×). The question itself is cached automatically for 5 minutes, so a second round doesn't process the frame again. The first question after an hour away pays the write, about $0.06 with a frame.
+- **One round when tools only act.** `highlight`, `flag_safety`, `open_tab`, `find_datasheet`, `set_timer` and `cancel_timer` are marked `needs_reply=False`: they act in the app and Claude needs nothing back. The prompt asks Claude to write its whole answer in the same turn as those calls. When it has, and every call worked, Kit answers without sending the results back. A failed call, a turn with no text, or a tool whose result Claude needs (the notebook's) still gets the second round.
+- **Short answers.** The prompt now says answers are read aloud: one to three sentences, about 50 words with the "Why:", and for "what's on my desk" the main thing or two, not an inventory. Answers went from about 400 characters to 200.
+- The safety test set still passes after the prompt change: 10 of 10 risks flagged, no false alarms ($0.13 a run, down from $0.42).
+- When follow-up questions (M4-03) keep earlier turns, a turn that ended without results needs placeholder tool results added before it's sent again.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
