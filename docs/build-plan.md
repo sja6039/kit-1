@@ -2,7 +2,7 @@
 
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
-> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01, M4-02 and M4-04 done (tracking reworked after Sam's first desk test); M4-06 next, then M4-03.
+> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01 to M4-04 done (tracking reworked after Sam's first desk test). M4-06: boxes steadied; tuning lost/found on Sam's desk and the app-side glide still to do. A Windows installer is built (`npm run tauri build`).
 
 ## Stage 0: Setup
 
