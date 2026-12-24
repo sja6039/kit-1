@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PinnedBoxes } from "./boxes";
 import {
   MIN_FRAME_GAP_MS,
@@ -204,7 +204,8 @@ describe("TrackSession", () => {
     expect(socket.closed).toBe(true);
   });
 
-  it("ends quietly on an error from the server", async () => {
+  it("ends on an error from the server, saying why in the console", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { socket, seen, tracker } = session();
     socket.open();
     await tick();
@@ -215,6 +216,8 @@ describe("TrackSession", () => {
     expect(seen).toEqual([]);
     expect(tracker.running).toBe(false);
     expect(socket.sent).toHaveLength(2); // nothing more after the error
+    expect(warn).toHaveBeenCalledWith("Box tracking stopped:", "Missing or wrong token.");
+    warn.mockRestore();
   });
 
   it("sends nothing more once stopped, even if a reply arrives", async () => {

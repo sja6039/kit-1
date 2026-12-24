@@ -45,7 +45,7 @@ sequenceDiagram
 | Images | Pillow |
 | Text to speech | Kokoro (`kokoro-onnx`, int8 model) with the Heart voice, on the server's CPU; Piper voices still selectable. See the 2026-12-24 Decision |
 | History and notes | SQLite through Python's built-in `sqlite3`, in the server's data folder |
-| Box tracking | OpenCV CSRT (`opencv-contrib-python-headless`) on the server, checked against a snapshot of each part; see the 2026-12-24 Decision |
+| Box tracking | OpenCV template matching (`opencv-python-headless`) on the server: each part's snapshot, searched for near where it's expected and at a few angles; see the 2026-12-24 Decisions |
 | Server checks | `ruff` (format and lint), `pyright` (strict types), `pytest` |
 | Desktop | Tauri 2, TypeScript (strict), React, Vite |
 | Desktop checks | `tsc`, `eslint` (with `typescript-eslint` strict type-checked rules), `prettier`, `vitest`; `cargo fmt`, `cargo clippy` for the small Rust part |
@@ -478,6 +478,8 @@ The notes panel (N) takes the history panel's column, and only one of them is op
 
 ### Decision: boxes follow parts with CSRT, checked against a snapshot (2026-12-24)
 
+> Replaced the same day by "the tracker turns with its part and rides out blurred frames", below, after Sam's first real-camera test. Kept for the measurements.
+
 M4-01 compared OpenCV's trackers on generated desk video (a breadboard, a chip, a hand; `server/tests/vision/scenes.py`). No recorded video, per the PRD. Mean overlap with the true box, 1280×720, on the 2-CPU dev container:
 
 | Tracker | Slide | Knocked 60 px | Leaves frame | Covered by a hand | Time per box |
@@ -504,6 +506,28 @@ The browser WebSocket API, which the app's webview uses, can't set an `Authoriza
 - The first frame after a boxes message must be the one the boxes were drawn on, so each box's snapshot is of the right thing even if the board has moved since the question.
 - The app sends the next frame after each reply rather than on a timer, so the server never has a backlog and slow frames lower the rate instead of adding delay.
 - Errors use the same `{"error", "message"}` shape as HTTP, then close; the app reopens with new boxes.
+
+### Decision: the tracker turns with its part and rides out blurred frames (2026-12-24)
+
+On Sam's desk, CSRT's boxes went LOST TRACK at most slight moves, and always when the breadboard was turned sideways. Two rules caused it: a box could move at most its own size between frames (a resistor's box is ~14 px high, so a 15 px wobble lost it), and one frame that didn't match the snapshot lost it (any quick move smears the frame). Once lost, the part was looked for only near where it had been, so a part that kept moving was lost for good. Turning broke the snapshot check outright.
+
+So `vision/track.py` no longer uses CSRT. Each box keeps its part's snapshot and pose (centre, angle, how it was moving):
+
+- **Every frame** the snapshot is searched for around where the part is expected (last place plus last movement), out to 0.6 box sizes and at least 40 px, at the expected angle and ±10° and ±20°, then refined by ±4°. The search area is turned back by each angle and matched against the upright snapshot (normalized correlation, so brightness doesn't matter).
+- **Nearer wins ties.** Each place's score is reduced by up to 0.2 the further it is from where the part is expected. Without this, an identical resistor 60 px away scored the same and noise picked between them.
+- **Grace frames.** A part is lost only after 3 frames in a row without a match of 0.5 (a fifth of a second). Meanwhile its box keeps moving the way it was. A hand over a part is still lost within 0.2 s.
+- **Turned boxes.** The box sent to the app is the upright box around the turned part, so a resistor turned sideways gets a tall, thin box.
+- **Picking a lost part back up:** search within one box size (at least 40 px) of where it was last seen, at every angle 15° apart. A match must score 0.65 and beat any other place by 0.1, so two look-alikes never get a guess. The search doesn't grow over time. If it did, a hand over one chip would send its box to an identical chip nearby, and a box on the wrong part is worse than one marked lost.
+- **Speed:** parts bigger than 64 px are matched scaled down to 64 px. Four boxes take about 12 ms a frame tracking and 60 ms lost, whatever their size. CSRT took 53 ms tracking, and the first version of this took 4.4 s for four large lost boxes.
+- **Measured** on new webcam-like generated scenes (`DeskScene` in `server/tests/vision/scenes.py`). The whole board moves and turns, frames smear in proportion to speed, are softened, noisy and JPEG-compressed at the app's quality, and there's a thin resistor with an identical twin 60 px away. Results:
+  - CSRT lost the resistor in 19 of 27 frames of a quick shove.
+  - CSRT lost the chip in 47 of 57 frames of a quarter turn.
+  - The new tracker loses neither part in any scene where it stays in view.
+  - The new tracker never boxes the wrong part.
+  - The seven original scenes still pass.
+- **Still a limit:** a part moved further than its own size while covered stays LOST TRACK (a hand-covered resistor slid 70 px is one test). Ask again.
+- **Logs:** the server logs `box lost …` and `box found again …` with match scores (numbers only, never images), for tuning on Sam's desk.
+- `opencv-python-headless` replaces `opencv-contrib-python-headless`: CSRT was the only contrib feature used.
 
 ### Decision: cache the prompt, finish in one round when tools only act, keep answers short (2026-12-24)
 
