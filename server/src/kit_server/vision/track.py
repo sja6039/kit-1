@@ -12,8 +12,12 @@ of a second). A lost part is looked for near where it was last seen, at every an
 picked back up only when one place clearly matches: a breadboard has many identical chips and
 resistors, and a box mustn't jump to the wrong one.
 
-See "Decision: boxes follow parts with CSRT, checked against a snapshot" and "Decision: the
-tracker turns with its part and rides out blurred frames" in docs/kit-1-design.md.
+The box Sam sees is steadied: sub-pixel matches, a One Euro filter, and a hold so a box on a
+still part doesn't move at all.
+
+See the Decisions "boxes follow parts with CSRT, checked against a snapshot", "the tracker
+turns with its part and rides out blurred frames" and "boxes are steadied with sub-pixel
+matches, a One Euro filter and a hold" in docs/kit-1-design.md.
 """
 
 import logging
@@ -57,6 +61,16 @@ LOST_TURN_STEP = 15.0  # a lost part is looked for at every angle, this far apar
 # A box mostly outside the frame can't be checked, so it's lost.
 MIN_VISIBLE = 0.6
 MIN_SIDE = 8  # pixels; smaller boxes have too little detail to follow
+# Steadying the box Sam sees (M4-06). The match itself wobbles a pixel or two with sensor noise
+# and flicker; the box is smoothed with a One Euro filter (heavy smoothing while the part is
+# still, little while it moves, so it doesn't lag a nudge), then only moved when the smoothed
+# place has really changed.
+STEADY_MIN_CUTOFF = 0.4  # Hz: how much a still box is smoothed (lower is steadier)
+STEADY_BETA = 0.25  # how quickly smoothing lets go as the part speeds up (per pixel a second)
+STEADY_ANGLE_BETA = 0.3  # the same for turning (per degree a second)
+FRAME_RATE = 15.0  # frames a second the app sends at most
+HOLD_PIXELS = 1.0  # the box moves only when the smoothed centre is this far from it
+HOLD_DEGREES = 3.0  # and turns only when the smoothed angle is this far from its angle
 # Big parts are matched scaled down to this many pixels across: a 300 px module matched at full
 # size takes over a second a frame when lost, and the detail isn't needed to find it.
 MATCH_SIDE = 64
@@ -147,6 +161,7 @@ class PartTracker:
         self._lost_frames = 0
         self.state: BoxState = "tracking"
         self.box = box
+        self._steady = _Steady(self._cx, self._cy, 0.0)
 
     def update(self, frame: Image) -> None:
         """Move the box to where its part is in `frame`, or mark it lost."""
@@ -196,6 +211,7 @@ class PartTracker:
         logger.info("box found again after %d frames (%.2f)", self._lost_frames, match.score)
         self._vx = self._vy = self._turn = 0.0
         self._cx, self._cy, self._angle = match.cx, match.cy, match.angle
+        self._steady = _Steady(match.cx, match.cy, match.angle)  # a fresh start, no glide
         self._place()
         self._misses = 0
         self.state = "tracking"
@@ -267,14 +283,15 @@ class PartTracker:
         ranked = scores - NEARER_IS_BETTER * np.minimum(far, 1.0)
         _, _, _, (bx, by) = cv2.minMaxLoc(ranked)
         best = float(scores[by, bx])
+        fbx, fby = bx + _peak_offset(ranked, bx, by, 1, 0), by + _peak_offset(ranked, bx, by, 0, 1)
         # The best rank away from this one, so a look-alike part nearby can be noticed.
         rx, ry = self._tw // 2 + 1, self._th // 2 + 1
         masked = ranked.copy()
         masked[max(by - ry, 0) : by + ry + 1, max(bx - rx, 0) : bx + rx + 1] = -1.0
         runner_up = float(masked.max()) if masked.size else -1.0
         # Back from window pixels to frame pixels.
-        wx = (bx + self._tw / 2 - side / 2) / k
-        wy = (by + self._th / 2 - side / 2) / k
+        wx = (fbx + self._tw / 2 - side / 2) / k
+        wy = (fby + self._th / 2 - side / 2) / k
         rad = math.radians(angle)
         fx = cx + wx * math.cos(rad) + wy * math.sin(rad)
         fy = cy - wx * math.sin(rad) + wy * math.cos(rad)
@@ -291,8 +308,9 @@ class PartTracker:
         return round(self._sw * c + self._sh * s), round(self._sw * s + self._sh * c)
 
     def _place(self) -> None:
-        w, h = self._turned_size(self._angle)
-        self.box = Box(round(self._cx - w / 2), round(self._cy - h / 2), w, h)
+        cx, cy, angle = self._steady.update(self._cx, self._cy, self._angle)
+        w, h = self._turned_size(angle)
+        self.box = Box(round(cx - w / 2), round(cy - h / 2), w, h)
 
     def _on_frame(self, frame_gray: Image, cx: float, cy: float, angle: float) -> bool:
         w, h = self._turned_size(angle)
@@ -306,3 +324,66 @@ class PartTracker:
 def _angle_between(a: float, b: float) -> float:
     """The turn from angle a to angle b, in degrees, from -180 to 180."""
     return (b - a + 180.0) % 360.0 - 180.0
+
+
+def _peak_offset(scores: NDArray[np.float32], x: int, y: int, dx: int, dy: int) -> float:
+    """Where between pixels the peak at (x, y) really is, along (dx, dy): -0.5 to 0.5.
+
+    A parabola through the peak and its two neighbours; matching on whole pixels alone makes a
+    still box hop by a pixel as noise moves the best one.
+    """
+    rows, cols = scores.shape
+    if not (0 < x + dx < cols and x - dx >= 0 and 0 < y + dy < rows and y - dy >= 0):
+        return 0.0
+    before = float(scores[y - dy, x - dx])
+    peak = float(scores[y, x])
+    after = float(scores[y + dy, x + dx])
+    curve = before - 2 * peak + after
+    if curve >= 0:
+        return 0.0  # not a peak along this line
+    return max(-0.5, min(0.5, 0.5 * (before - after) / curve))
+
+
+class _OneEuro:
+    """The One Euro filter (Casiez et al., 2012): a low-pass whose cutoff rises with speed."""
+
+    def __init__(self, value: float, min_cutoff: float, beta: float) -> None:
+        self._value = value
+        self._speed = 0.0
+        self._min_cutoff = min_cutoff
+        self._beta = beta
+
+    def update(self, value: float) -> float:
+        dt = 1.0 / FRAME_RATE
+        speed = (value - self._value) / dt
+        self._speed += _alpha(1.0, dt) * (speed - self._speed)
+        cutoff = self._min_cutoff + self._beta * abs(self._speed)
+        self._value += _alpha(cutoff, dt) * (value - self._value)
+        return self._value
+
+
+def _alpha(cutoff: float, dt: float) -> float:
+    return 1.0 / (1.0 + 1.0 / (2 * math.pi * cutoff * dt))
+
+
+class _Steady:
+    """The pose the box is drawn at: smoothed, and held still until it really changes."""
+
+    def __init__(self, cx: float, cy: float, angle: float) -> None:
+        self._x = _OneEuro(cx, STEADY_MIN_CUTOFF, STEADY_BETA)
+        self._y = _OneEuro(cy, STEADY_MIN_CUTOFF, STEADY_BETA)
+        self._angle = _OneEuro(angle, STEADY_MIN_CUTOFF, STEADY_ANGLE_BETA)
+        self._shown = (cx, cy, angle)
+
+    def update(self, cx: float, cy: float, angle: float) -> tuple[float, float, float]:
+        sx, sy = self._x.update(cx), self._y.update(cy)
+        # The angle is filtered as a continuous number: unwrap it next to the last one.
+        last_angle = self._shown[2]
+        sa = self._angle.update(last_angle + _angle_between(last_angle, angle))
+        x, y, a = self._shown
+        if math.hypot(sx - x, sy - y) >= HOLD_PIXELS:
+            x, y = sx, sy
+        if abs(_angle_between(a, sa)) >= HOLD_DEGREES:
+            a = sa
+        self._shown = (x, y, a)
+        return self._shown

@@ -200,7 +200,10 @@ class DeskScene:
     RESISTOR_AT = (700, 340)
     TWIN_AT = (700, 400)  # an identical resistor 60 px below: a look-alike to avoid
 
-    def __init__(self, seed: int = 11) -> None:
+    def __init__(self, seed: int = 11, *, rough: bool = False) -> None:
+        """`rough` makes a cheaper webcam in a real room: stronger sensor noise, lights and
+        auto-exposure flickering the brightness, and the mount wobbling by under a pixel."""
+        self._rough = rough
         rng = np.random.default_rng(seed)
         self._rng = rng
         board = _board(rng)
@@ -240,10 +243,11 @@ class DeskScene:
     def frame(self, pose: Pose) -> Image:
         last = self._last or pose
         self._last = pose
+        matrix = self._matrix(pose)
+        if self._rough:
+            matrix[:, 2] += self._rng.normal(0, 0.4, 2)  # the mount's wobble
         img = np.asarray(
-            cv2.warpAffine(
-                self._board, self._matrix(pose), (WIDTH, HEIGHT), borderMode=cv2.BORDER_REFLECT
-            ),
+            cv2.warpAffine(self._board, matrix, (WIDTH, HEIGHT), borderMode=cv2.BORDER_REFLECT),
             np.uint8,
         )
         # Motion blur: the shutter is open for about half the frame gap.
@@ -263,8 +267,9 @@ class DeskScene:
         if pose.hand:
             x1, y1, x2, y2 = pose.hand
             cv2.rectangle(img, (x1, y1), (x2, y2), (150, 120, 110), -1)
-        noise = self._rng.normal(0, 4, img.shape)
-        img = np.clip(img.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+        noise = self._rng.normal(0, 9 if self._rough else 4, img.shape)
+        gain = 1.0 + (float(self._rng.normal(0, 0.03)) if self._rough else 0.0)  # flicker
+        img = np.clip(img.astype(np.float32) * gain + noise, 0, 255).astype(np.uint8)
         ok, jpeg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
         assert ok
         return np.asarray(cv2.imdecode(jpeg, cv2.IMREAD_COLOR), np.uint8)
@@ -281,7 +286,7 @@ class DeskScene:
         return (m[0, 0] * x + m[0, 1] * y + m[0, 2], m[1, 0] * x + m[1, 1] * y + m[1, 2])
 
 
-def _ease(start: Pose, end: Pose, frames: int) -> list[Pose]:
+def ease(start: Pose, end: Pose, frames: int) -> list[Pose]:
     """A hand move from `start` to `end`: speeds up, then slows down."""
     out: list[Pose] = []
     for i in range(1, frames + 1):
@@ -308,7 +313,7 @@ def nudges() -> list[Pose]:
         Pose(-20, 20, -1.5),
         Pose(50, 30, 0.0),
     ]:
-        poses += _ease(poses[-1], target, 6) + [target] * 6
+        poses += ease(poses[-1], target, 6) + [target] * 6
     return poses
 
 
@@ -327,7 +332,7 @@ def shaky() -> list[Pose]:
 
 def quick_shove() -> list[Pose]:
     """A quick 120 px shove: about 40 px a frame at its fastest, then still."""
-    return [Pose()] * 8 + _ease(Pose(), Pose(120, 15), 5) + [Pose(120, 15)] * 15
+    return [Pose()] * 8 + ease(Pose(), Pose(120, 15), 5) + [Pose(120, 15)] * 15
 
 
 def covered_then_moved() -> list[Pose]:
@@ -342,16 +347,16 @@ def turned_sideways() -> list[Pose]:
     """Sam turns the board a quarter turn over about a second and a half, then back halfway."""
     return (
         [Pose()] * 8
-        + _ease(Pose(), Pose(0, 0, 90.0), 22)
+        + ease(Pose(), Pose(0, 0, 90.0), 22)
         + [Pose(0, 0, 90.0)] * 8
-        + _ease(Pose(0, 0, 90.0), Pose(10, 0, 45.0), 12)
+        + ease(Pose(0, 0, 90.0), Pose(10, 0, 45.0), 12)
         + [Pose(10, 0, 45.0)] * 8
     )
 
 
 def slid_and_turned() -> list[Pose]:
     """Sam slides the board while turning it: 150 px and 60 degrees together."""
-    return [Pose()] * 8 + _ease(Pose(), Pose(150, 40, -60.0), 18) + [Pose(150, 40, -60.0)] * 10
+    return [Pose()] * 8 + ease(Pose(), Pose(150, 40, -60.0), 18) + [Pose(150, 40, -60.0)] * 10
 
 
 DESK_SCENES = {

@@ -35,6 +35,7 @@ from kit_server.answers import (
 )
 from kit_server.api.ask import Question
 from kit_server.assistant.budget import BudgetLedger
+from kit_server.assistant.memory import EarlierBox, EarlierTurn, SessionMemory
 from kit_server.assistant.pricing import cost_usd
 from kit_server.assistant.prompt import SYSTEM_PROMPT
 from kit_server.tools.base import FrameGeometry, Situation, Toolbox, ToolResult
@@ -86,12 +87,15 @@ class ClaudeAssistant:
         ledger: BudgetLedger,
         toolbox: Toolbox | None = None,
         clock: Callable[[], datetime] = _utc_now,
+        memory: SessionMemory | None = None,
     ) -> None:
         self._client = client
         self._config = config
         self._ledger = ledger
         self._toolbox = toolbox or Toolbox()
         self._clock = clock
+        # Earlier questions in the app session, for follow-ups (M4-03).
+        self._memory = memory or SessionMemory()
 
     async def ask(self, question: Question) -> Answered | NotAnswered:
         if await self._ledger.reached():
@@ -124,7 +128,8 @@ class ClaudeAssistant:
             frame=FrameGeometry(sent=frame.sent, original=frame.original) if frame else None,
         )
         # Per-question facts go in the message, not the system prompt, which stays stable.
-        context = _context(situation)
+        earlier = self._memory.recent(question.session_id)
+        context = _context(situation, earlier)
         if self._toolbox.context is not None:
             context += "\n" + await run_in_threadpool(self._toolbox.context)
         content: list[BetaContentBlockParam] = [{"type": "text", "text": context}]
@@ -164,7 +169,9 @@ class ClaudeAssistant:
                     if text.strip() and self._done_without_reply(response, results):
                         # The answer is written and the tools only acted in the app: sending
                         # their results back would cost a round trip for nothing.
-                        return self._answered(question, text, actions, response, total_cost)
+                        return self._answered(
+                            question, text, actions, response, total_cost, situation
+                        )
                     messages.append({"role": "user", "content": results})
                 continue
 
@@ -173,7 +180,7 @@ class ClaudeAssistant:
             if not text.strip():
                 logger.warning("claude returned no text stop_reason=%s", response.stop_reason)
                 return _unavailable()
-            return self._answered(question, text, actions, response, total_cost)
+            return self._answered(question, text, actions, response, total_cost, situation)
 
         logger.warning("claude tool loop stopped after %d turns", MAX_TURNS)
         return _unavailable()
@@ -185,14 +192,17 @@ class ClaudeAssistant:
         actions: list[Action],
         response: BetaMessage,
         total_cost: float,
+        situation: Situation,
     ) -> Answered:
-        return Answered(
+        answer = Answered(
             transcript=question.transcript,
             text=text.strip(),
             actions=actions,
             sources=_sources(response),
             cost_usd=round(total_cost, 6),
         )
+        self._memory.add(question.session_id, _turn(answer, situation))
+        return answer
 
     def _done_without_reply(
         self, response: BetaMessage, results: list[BetaToolResultBlockParam]
@@ -254,8 +264,65 @@ class ClaudeAssistant:
         return results
 
 
-def _context(situation: Situation) -> str:
-    """The time and the app's running timers, for 'in 10 minutes' and 'what timers are on'."""
+def _turn(answer: Answered, situation: Situation) -> EarlierTurn:
+    """What a follow-up needs from this answer. Boxes go back into the pixels Claude saw."""
+    boxes: list[EarlierBox] = []
+    frame = situation.frame
+    if frame is not None:
+        sx, sy = frame.sent[0] / frame.original[0], frame.sent[1] / frame.original[1]
+        for action in answer.actions:
+            if isinstance(action, HighlightAction):
+                boxes += [
+                    EarlierBox(
+                        b.label, round(b.x * sx), round(b.y * sy), round(b.w * sx), round(b.h * sy)
+                    )
+                    for b in action.boxes
+                ]
+    return EarlierTurn(
+        asked_at=situation.now,
+        question=answer.transcript,
+        answer=answer.text,
+        boxes=tuple(boxes),
+        image_size=frame.sent if frame else None,
+    )
+
+
+def _earlier(turns: tuple[EarlierTurn, ...], situation: Situation) -> list[str]:
+    """Earlier questions in the session, as text: follow-ups like "and the one next to it?"."""
+    if not turns:
+        return []
+    lines = ["Earlier in this session, oldest first (for follow-up questions):"]
+    now = situation.frame.sent if situation.frame else None
+    for turn in turns:
+        when = turn.asked_at.astimezone(situation.timezone)
+        lines.append(f"- {when:%H:%M} Sam asked: {_quoted(turn.question)}")
+        lines.append(f"  You answered: {_quoted(turn.answer)}")
+        if turn.boxes and turn.image_size:
+            if now is not None:
+                # Put the boxes on this image; the same camera gives the same size, but scale
+                # anyway in case it changed.
+                sx, sy = now[0] / turn.image_size[0], now[1] / turn.image_size[1]
+                where = "in this image's pixels if nothing has moved since"
+            else:
+                sx = sy = 1.0
+                where = f"on that question's {turn.image_size[0]}x{turn.image_size[1]} image"
+            drawn = "; ".join(
+                f"{_quoted(b.label)} x={round(b.x * sx)} y={round(b.y * sy)} "
+                f"w={round(b.w * sx)} h={round(b.h * sy)}"
+                for b in turn.boxes
+            )
+            lines.append(f"  Boxes you drew ({where}): {drawn}")
+    return lines
+
+
+def _quoted(text: str) -> str:
+    """Text on one line in quotes, so an answer's own lines can't look like Kit's notes."""
+    return '"' + " ".join(text.split()).replace('"', "'") + '"'
+
+
+def _context(situation: Situation, earlier: tuple[EarlierTurn, ...] = ()) -> str:
+    """The time and the app's running timers, for 'in 10 minutes' and 'what timers are on';
+    and earlier questions in the session, for follow-ups."""
     local = situation.local_now
     lines = [f"[Kit] Now: {local:%A %Y-%m-%d %H:%M} ({situation.timezone.key})."]
     if situation.timers:
@@ -271,6 +338,7 @@ def _context(situation: Situation) -> str:
         lines.append(f"Camera image: {width}x{height} pixels (for highlight boxes).")
     else:
         lines.append("Camera: off, no image.")
+    lines += _earlier(earlier, situation)
     return "\n".join(lines)
 
 
