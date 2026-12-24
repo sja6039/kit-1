@@ -549,6 +549,14 @@ M4-03 (PRD F-6). Each question includes the session's earlier turns, written int
 - **Where it's kept:** `assistant/memory.py`, in the server's memory only. Up to 8 sessions are kept, and the least recently used is forgotten first. Each app start makes a new session ID, so restarting the app starts fresh, as the PRD says. Restarting the server forgets everything. DELETE /history also forgets it, so a follow-up can't quote deleted history. Unanswered questions aren't remembered.
 - **Cost:** six short turns add about 600 input tokens, about $0.002 a question at Opus 5.5 prices.
 - **Checked against the real API:** three questions, "What pull-up resistor should I use on an I2C bus at 3.3 volts?", then "And at 5 volts?", then "Why not go lower than that?". Each follow-up was answered in context, for $0.06 in total. The safety set still passes after the prompt change: 10 of 10 risks flagged, no false alarms, $0.14.
+### Decision: Kit installs as an unsigned, per-user NSIS installer built at the desk (2026-12-24)
+
+So Sam can run Kit as an app instead of through `npm run tauri dev`.
+
+- **NSIS only, per user** (`bundle.targets: ["nsis"]`, `installMode: "currentUser"`): no admin rights needed. The MSI target needs the WiX toolset and adds nothing for one machine.
+- **Not code-signed.** A certificate costs money every year (outside the API budget, so it's Sam's call). For one personal machine, clicking past SmartScreen once is fine.
+- **Built on Sam's PC** with `npm run tauri build`, not in CI. CI runs only on PRs, and an installer per PR would add minutes for nothing. The Rust toolchain is already there for `tauri dev`.
+- **Not yet:** an autostart setting (`tauri-plugin-autostart`) and a single-instance guard (`tauri-plugin-single-instance`). Both are Rust dependencies whose `Cargo.lock` changes need a Rust toolchain, which the dev container doesn't have. Until then, the README describes the Startup-folder shortcut, and the rule is: don't run the installed app and `tauri dev` together.
 
 ### Decision: cache the prompt, finish in one round when tools only act, keep answers short (2026-12-24)
 
