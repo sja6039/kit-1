@@ -38,4 +38,5 @@ def make_open_tab() -> Tool:
             "additionalProperties": False,
         },
         run=run,
+        needs_reply=False,
     )

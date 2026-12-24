@@ -155,40 +155,69 @@ class ClaudeAssistant:
                     message="I can't help with that one. Rephrasing it usually helps.",
                 )
 
+            text = "".join(block.text for block in response.content if block.type == "text")
             if response.stop_reason in ("tool_use", "pause_turn"):
                 # Pass Claude's turn back unchanged, thinking blocks included.
                 messages.append({"role": "assistant", "content": response.content})
                 if response.stop_reason == "tool_use":
-                    messages.append(
-                        {
-                            "role": "user",
-                            "content": await self._run_tools(response, actions, situation),
-                        }
-                    )
+                    results = await self._run_tools(response, actions, situation)
+                    if text.strip() and self._done_without_reply(response, results):
+                        # The answer is written and the tools only acted in the app: sending
+                        # their results back would cost a round trip for nothing.
+                        return self._answered(question, text, actions, response, total_cost)
+                    messages.append({"role": "user", "content": results})
                 continue
 
-            text = "".join(block.text for block in response.content if block.type == "text")
             if response.stop_reason == "max_tokens":
                 logger.warning("claude hit max_tokens=%d", MAX_TOKENS)
             if not text.strip():
                 logger.warning("claude returned no text stop_reason=%s", response.stop_reason)
                 return _unavailable()
-            return Answered(
-                transcript=question.transcript,
-                text=text.strip(),
-                actions=actions,
-                sources=_sources(response),
-                cost_usd=round(total_cost, 6),
-            )
+            return self._answered(question, text, actions, response, total_cost)
 
         logger.warning("claude tool loop stopped after %d turns", MAX_TURNS)
         return _unavailable()
+
+    def _answered(
+        self,
+        question: Question,
+        text: str,
+        actions: list[Action],
+        response: BetaMessage,
+        total_cost: float,
+    ) -> Answered:
+        return Answered(
+            transcript=question.transcript,
+            text=text.strip(),
+            actions=actions,
+            sources=_sources(response),
+            cost_usd=round(total_cost, 6),
+        )
+
+    def _done_without_reply(
+        self, response: BetaMessage, results: list[BetaToolResultBlockParam]
+    ) -> bool:
+        """Whether every tool call in the turn worked and needs no reply from Claude."""
+        calls = [block for block in response.content if block.type == "tool_use"]
+        return all(not self._toolbox.needs_reply(call.name) for call in calls) and not any(
+            result.get("is_error") for result in results
+        )
 
     async def _send(self, messages: list[BetaMessageParam]) -> BetaMessage:
         return await self._client.beta.messages.create(
             model=self._config.model,
             max_tokens=MAX_TOKENS,
-            system=SYSTEM_PROMPT,
+            # The prompt and tools are the same for every question: cached for an hour, since
+            # bench questions come minutes apart. Then each question is cached automatically,
+            # so a second round doesn't process the camera frame again.
+            system=[
+                {
+                    "type": "text",
+                    "text": SYSTEM_PROMPT,
+                    "cache_control": {"type": "ephemeral", "ttl": "1h"},
+                }
+            ],
+            cache_control={"type": "ephemeral"},
             messages=messages,
             tools=self._toolbox.definitions(),
             # Thinking is always on for Opus 5.5; effort is the only control.
@@ -199,12 +228,12 @@ class ClaudeAssistant:
 
     async def _run_tools(
         self, response: BetaMessage, actions: list[Action], situation: Situation
-    ) -> list[BetaContentBlockParam]:
+    ) -> list[BetaToolResultBlockParam]:
         """Answer every call to Kit's tools, collecting their actions for the app.
 
         Web search calls (`server_tool_use`) are Anthropic's and get no result from us.
         """
-        results: list[BetaContentBlockParam] = []
+        results: list[BetaToolResultBlockParam] = []
         for block in response.content:
             if block.type != "tool_use":
                 continue

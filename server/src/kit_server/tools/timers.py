@@ -88,6 +88,7 @@ def make_set_timer() -> Tool:
             "additionalProperties": False,
         },
         run=run,
+        needs_reply=False,
     )
 
 
@@ -114,4 +115,5 @@ def make_cancel_timer() -> Tool:
             "additionalProperties": False,
         },
         run=run,
+        needs_reply=False,
     )
