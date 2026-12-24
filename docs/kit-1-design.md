@@ -471,6 +471,8 @@ The server sends boxes in pixels of the frame the app sent. The app keeps that f
 
 ### Decision: notes are fixed in a side panel, one panel at a time (2026-12-18)
 
+> Replaced on 2026-12-24 by "the main screen is a desktop of windows" (below): notes and history are now windows.
+
 The notes panel (N) takes the history panel's column, and only one of them is open at a time, so the video and answer keep their space.
 
 - It opens on the current project, with ALL PROJECTS one click away.
@@ -596,6 +598,21 @@ M4-06. Sam asked for the look to feel "slightly futuristic but still minimal" an
 - Trade-off: a strong cyan can glare in a dim workshop, so it stays on thin lines, small text and the core; big areas stay dark, and long text stays warm.
 - Set aside: Arc cyan (one accent; Kit's words and the app look the same), Phosphor green (boxes vanish on green mats and PCBs), Plasma violet, and amber on a cooler base (amber and the safety red sit too close).
 - To undo: put the old values back in `theme/theme.ts`; components only read the variables.
+
+### Decision: the main screen is a desktop of windows Sam arranges (2026-12-24)
+
+M4-07. Sam asked for the main page to work "more like a Linux desktop", where frames can be dragged and resized. The fixed grid (video, answer column, a side panel one at a time) becomes six windows on a desk: desk video, chat, docs, notes, history and timers.
+
+- **Moving:** drag by the title bar; resize from the bottom-right corner; drop with the pointer on the left or right edge to fill that half, or on the top edge to fill the desk; double-click the title bar or press its square to maximize and restore. Windows land on an 8 px grid and never shrink below 240 x 140 px. At least 64 px of a title bar stays on the desk, so a window can't be lost off screen.
+- **Taskbar:** shows and hides windows, and holds the push-to-talk hint and three saved layouts: Solder (big video, chat, timers and notes), Research (docs beside chat, video below) and Review (video, notes, history, chat). Ctrl+1/2/3 switch between them; H and N still show and hide history and notes.
+- **The desk video can't be hidden** (PRD F-2 keeps it on screen), only moved, resized or covered.
+- **Kept in local storage** (`kit.workspace`) as fractions of the desk, so a layout still fits after F11 or on another monitor. A damaged window falls back to its default on its own.
+- **Docs pages follow their window.** They are native child webviews that draw above the app's HTML, so they hide while the docs window is hidden, while any window in front overlaps it, and while a window is being dragged or resized, then come back in the window's new place.
+- **Shown when needed:** opening a page (Kit's or a source link) shows the docs window, and a reminder that fires shows the timers window.
+- Hand-written rather than a library (`react-grid-layout`, `dockview`): a grid or docking library fights free placement and overlapping windows, and the whole thing is about 300 lines of tested geometry in `workspace/layout.ts`.
+- Trade-off: more for Sam to arrange, and a window can be put where it covers the video; Ctrl+1 puts everything back.
+- Set aside: a System window (GPU, Whisper and budget readouts) from the mockup, which needs a server endpoint first.
+- To undo: Bench went back to a fixed grid in earlier versions; nothing outside `bench/` and `workspace/` depends on the windows.
 
 ## Gotchas
 

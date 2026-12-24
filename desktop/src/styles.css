@@ -9,11 +9,11 @@ body {
 
 .app {
   box-sizing: border-box;
-  min-height: 100vh;
-  padding: 16px;
+  height: 100vh;
+  padding: 12px 12px 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 }
 
 .status-line {
@@ -45,12 +45,198 @@ body {
   font-size: 12px;
 }
 
-.bench {
+/* --- The desktop of windows (M4-07) --------------------------------------------------- */
+
+/* Windows are placed in % of the desk and inset by half the gap, so neighbours never touch. */
+.desk {
+  --window-gap: 4px;
+  position: relative;
   flex-grow: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
-  gap: 14px;
   min-height: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 6%) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+}
+
+.window {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 10px;
+  background: rgb(15 21 28 / 82%);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 45%);
+  overflow: hidden;
+}
+
+.window.focused {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 15%, transparent),
+    0 18px 50px rgb(0 0 0 / 55%),
+    0 0 30px color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.window-bar {
+  flex-shrink: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.window-bar:active {
+  cursor: grabbing;
+}
+
+.window-title {
+  flex: 1;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--color-text-muted);
+}
+
+.window.focused .window-title {
+  color: var(--color-accent-bright);
+}
+
+.window-button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.window-button:hover,
+.window-button:focus-visible {
+  background: rgb(255 255 255 / 8%);
+  color: var(--color-text);
+}
+
+.window-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 10px;
+}
+
+/* The video and the pages fill their windows edge to edge. */
+.window-body > .video-well,
+.window-body > .tab-panel {
+  flex: 1;
+  border: 0;
+  border-radius: 6px;
+}
+
+.window-body > .tab-panel {
+  margin: -10px;
+  border-radius: 0;
+}
+
+/* History and notes were fixed side panels; inside a window they just fill it. */
+.window-body > .history {
+  position: static;
+  width: auto;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  border: 0;
+  overflow: visible;
+}
+
+.window-empty {
+  margin: auto;
+  text-align: center;
+}
+
+.window-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    rgb(255 255 255 / 18%) 50% 60%,
+    transparent 60% 72%,
+    rgb(255 255 255 / 18%) 72% 82%,
+    transparent 82%
+  );
+}
+
+/* --- Taskbar ----------------------------------------------------------------------------- */
+
+.taskbar {
+  flex-shrink: 0;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+  border-top: 1px solid rgb(255 255 255 / 6%);
+}
+
+.taskbar-group {
+  display: flex;
+  gap: 4px;
+}
+
+.task {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.task:hover,
+.task:focus-visible {
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.task[aria-pressed="true"] {
+  color: var(--color-accent-bright);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.talk {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.talk.phase-listening,
+.talk.phase-thinking {
+  color: var(--color-accent-bright);
 }
 
 .video-well {
@@ -111,15 +297,6 @@ body {
 
 .muted {
   color: var(--color-text-muted);
-}
-
-.footer {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.footer.phase-listening {
-  color: var(--color-accent);
 }
 
 /* --- Answer column ---------------------------------------------------------------------- */
@@ -307,11 +484,6 @@ body {
 }
 
 /* --- Tabs (M2-04) ---------------------------------------------------------------------- */
-
-/* With pages open: video, pages, answers side by side on Kit's landscape monitor. */
-.bench.with-tabs {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(300px, 1fr);
-}
 
 .tab-panel {
   display: flex;

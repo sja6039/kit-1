@@ -12,12 +12,15 @@ export function TabPanel({
   dispatch,
   host,
   covered,
+  placement,
 }: {
   state: TabsState;
   dispatch: Dispatch<TabsEvent>;
   host: TabHost | null;
   /** True while something is drawn over the panel (history): native pages must hide. */
   covered: boolean;
+  /** Where the panel's window sits; a change means it moved, so measure it again. */
+  placement?: unknown;
 }) {
   const content = useRef<HTMLDivElement>(null);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -39,7 +42,8 @@ export function TabPanel({
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+    // A moved window keeps its size, so the observer misses it: placement re-measures.
+  }, [placement]);
 
   // Open new pages, close removed ones, then show only the active one.
   useEffect(() => {
