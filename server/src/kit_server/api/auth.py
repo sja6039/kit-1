@@ -16,17 +16,21 @@ _UNAUTHORIZED_MESSAGE = (
 )
 
 
+def token_matches(given: str, expected: str) -> bool:
+    """Whether `given` is the client token, compared in constant time.
+
+    compare_digest takes the same time whether the first or last character differs, so response
+    timing can't be used to guess the token one character at a time.
+    """
+    return hmac.compare_digest(given.strip().encode(), expected.encode())
+
+
 def require_token(expected: str) -> Callable[[Request], None]:
     """A FastAPI dependency that rejects any request without `Authorization: Bearer <expected>`."""
-    expected_bytes = expected.encode()
 
     def check(request: Request) -> None:
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        # compare_digest takes the same time whether the first or last character differs, so
-        # response timing can't be used to guess the token one character at a time.
-        if scheme.lower() != "bearer" or not hmac.compare_digest(
-            token.strip().encode(), expected_bytes
-        ):
+        if scheme.lower() != "bearer" or not token_matches(token, expected):
             raise RequestRejectedError(401, "unauthorized", _UNAUTHORIZED_MESSAGE)
 
     return check

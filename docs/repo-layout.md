@@ -28,6 +28,7 @@ kit-1/
         history.py          # GET and DELETE /history
         speak.py            # POST /speak
         notes.py            # GET /projects, GET /notes, PATCH and DELETE /notes/{id}
+        track.py            # the /track WebSocket: token, boxes, frames in, box positions out
         errors.py           # one JSON shape for every error
         uploads.py          # audio and image checks (pure)
       assistant/
@@ -48,9 +49,10 @@ kit-1/
       vision/               # pure, no I/O
         sizing.py           # the size Claude processes an image at; scaling boxes back
         frames.py           # decode a frame, fit it, build the image block
-      tracking/             # (M4-01) OpenCV tracker behind the /track WebSocket
+        track.py            # follows one box: OpenCV CSRT, checked against a snapshot of the part
     tests/                  # mirrors src/kit_server/, one test file per module
       speech/fixtures/      # generated speech (Piper), never a recording of a person
+      vision/scenes.py      # generated desk video (a breadboard, moving chips, a hand) for tracker tests
     Dockerfile              # CUDA 12 image for the Kit container (CT 102)
     data/                   # runtime data: kit.db (SQLite) and budget.json; git-ignored
   desktop/                  # Tauri app for Windows

@@ -106,7 +106,7 @@ Every PR runs all checks in CI (`.github/workflows/checks.yml`), and `main` only
 | Kit sees the desk (one frame per question) | Frames fitted and sent to Claude | The frame at hotkey release goes with the question |
 | Doc and link tabs | `open_tab`, `find_datasheet`, web search with sources | Tab panel beside the video (up to 6 pages); sources listed with the answer |
 | Live video | n/a (stays on the desktop) | Fills the main area; camera picker, on/off toggle, CAMERA ON indicator |
-| Highlight boxes (pinned, then following parts) | `highlight` tool: boxes scaled back to camera-frame pixels | Labeled boxes pinned on the live video; cleared by the next question, CLEAR BOXES or Esc |
+| Highlight boxes (pinned, then following parts) | `highlight` tool: boxes scaled back to camera-frame pixels | Labeled boxes pinned on the live video; cleared by the next question, CLEAR BOXES or Esc. `/track` (server) follows parts as they move; the app uses it in M4-02 |
 | Spoken replies | `POST /speak` with Piper (units spelled out) | Speaks each answer sentence by sentence through the headset; mute with M |
 | Safety callouts | `flag_safety` tool, prompt rules, test set and scoring script | A ⚠ SAFETY box above the answer, spoken before it |
 | Timers and reminders | `set_timer`, `cancel_timer`, running timers read with each question | Countdown list, reminders shown and spoken, sent with each question, warns before closing |
