@@ -21,7 +21,7 @@ How the desktop app (or a script) asks Kit a question, and what comes back, plus
 |---|---|---|---|---|
 | `audio` | file | Yes | WAV, 16 kHz mono, up to 60 seconds | `question.wav` |
 | `image` | file | No | JPEG or PNG, up to 10 MB. Leave out when the camera is off. | `snapshot.jpg` |
-| `session_id` | string | Yes | One ID per app session; groups follow-up questions. 1 to 100 letters, digits, `-` or `_` | `"b1f0…"` |
+| `session_id` | string | Yes | One ID per app session; Kit remembers the session's last 6 questions, answers and boxes (text only, in the server's memory) for follow-ups, so make a new one when the app starts. 1 to 100 letters, digits, `-` or `_` | `"b1f0…"` |
 | `timers` | JSON string | No | The app's running timers, so Kit can list or cancel them: list of at most 50 `{id, label, fire_at}`; `fire_at` must include a time zone (`Z` for UTC) | `[{"id":"t1","label":"check the glue","fire_at":"2026-12-16T18:10:00Z"}]` |
 | `effort` | string | No | How hard Claude thinks: `low`, `medium` or `high` (Sam's setting, M4-04). Leave out for the server's `KIT_CLAUDE_EFFORT`. Higher is slower and costs more; `xhigh` and `max` are refused here and only settable in `.env` | `"medium"` |
 

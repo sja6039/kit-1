@@ -10,6 +10,7 @@ import uvicorn
 from kit_server.api.app import create_app
 from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.claude import ClaudeAssistant, ClaudeConfig
+from kit_server.assistant.memory import ForgettingHistory, SessionMemory
 from kit_server.assistant.recording import RecordingAssistant
 from kit_server.settings import Settings
 from kit_server.speech.voice import Speaker, VoiceConfig, load_voice_model
@@ -46,6 +47,7 @@ def run() -> None:
     )
     history = HistoryStore(settings.data_dir / "kit.db")
     notebook = NotebookStore(settings.data_dir / "kit.db")
+    memory = SessionMemory()  # earlier questions, for follow-ups; text only, never on disk
     claude = ClaudeAssistant(
         anthropic.AsyncAnthropic(
             api_key=settings.anthropic_api_key,
@@ -59,6 +61,7 @@ def run() -> None:
         ),
         BudgetLedger(settings.data_dir / "budget.json", settings.monthly_budget_usd),
         make_kit_toolbox(notebook),
+        memory=memory,
     )
     assistant = RecordingAssistant(claude, history)
     app = create_app(
@@ -66,7 +69,7 @@ def run() -> None:
         client_token=settings.client_token,
         transcriber=transcriber,
         assistant=assistant,
-        history=history,
+        history=ForgettingHistory(history, memory),
         speaker=speaker,
         notebook=notebook,
     )
