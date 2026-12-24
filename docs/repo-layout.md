@@ -71,7 +71,7 @@ kit-1/
       notes/                # the notes panel: list by project, search, edit, delete
       testing/              # test helpers only (a KitClient whose calls all fail)
       timers/               # timers: the store (fires reminders), countdown list, close warning
-      overlay/              # Kit's boxes: reading highlight actions, placing them on the video
+      overlay/              # Kit's boxes: reading highlight actions, placing them on the video; track.ts follows them through /track
       history/              # the history panel
       actions/              # (M2-04) one file per action handler, plus registry.ts
       video/                # (M2-02) live camera feed, question frame, box overlay

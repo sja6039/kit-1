@@ -132,6 +132,15 @@ describe("VideoWell boxes", () => {
     expect(screen.getByText("pin 1").parentElement?.className).toContain("label-inside");
   });
 
+  it("fades a box whose part can't be seen and says so", async () => {
+    const lost = { ...pinned, boxes: [{ ...pinned.boxes[0], lost: true }] };
+    render(<VideoWell media={fakeMedia().media} pinned={lost} onClearBoxes={() => undefined} />);
+    await screen.findByText("● CAMERA ON");
+
+    const label = screen.getByText("10 kΩ · LOST TRACK");
+    expect(label.parentElement?.className).toContain("lost");
+  });
+
   it("clears with the button, and shows nothing while the camera is off", async () => {
     let cleared = 0;
     render(

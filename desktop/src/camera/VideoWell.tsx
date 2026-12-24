@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type 
 import { placeBoxes, type PinnedBoxes } from "../overlay/boxes";
 import {
   captureFrame,
+  grabFrame,
   listCameras,
   openCamera,
   stopCamera,
@@ -22,6 +23,8 @@ import {
 export interface VideoWellHandle {
   /** The current frame as JPEG with its size, or null when the camera is off or not showing. */
   captureFrame(): Promise<CapturedFrame | null>;
+  /** The current frame scaled to `size` for /track, or null when the camera is off. */
+  grabFrame(size: { width: number; height: number }): Promise<Uint8Array | null>;
 }
 
 /** Pixels above a box needed to show its label there. */
@@ -119,6 +122,8 @@ export function VideoWell({
     () => ({
       captureFrame: () =>
         state === "on" && video.current ? captureFrame(video.current) : Promise.resolve(null),
+      grabFrame: (size) =>
+        state === "on" && video.current ? grabFrame(video.current, size) : Promise.resolve(null),
     }),
     [state],
   );
@@ -152,10 +157,14 @@ export function VideoWell({
             <div
               key={`${String(index)} ${box.label}`}
               // Near the top edge the label goes inside, or it would be cut off.
-              className={`kit-box ${box.top < LABEL_ROOM ? "label-inside" : ""}`}
+              className={`kit-box ${box.top < LABEL_ROOM ? "label-inside" : ""} ${
+                box.lost ? "lost" : ""
+              }`}
               style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
             >
-              <span className="kit-box-label mono">{box.label}</span>
+              <span className="kit-box-label mono">
+                {box.lost ? `${box.label} · LOST TRACK` : box.label}
+              </span>
             </div>
           ))}
         </div>
