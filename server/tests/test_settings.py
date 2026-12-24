@@ -128,8 +128,8 @@ def test_reads_whisper_settings() -> None:
     assert str(settings.model_dir) == "/models"
 
 
-def test_voice_defaults_to_lessac_and_can_be_changed() -> None:
-    assert Settings.from_env(TOKEN_ONLY).voice == "en_US-lessac-medium"
+def test_voice_defaults_to_kokoro_heart_and_can_be_changed() -> None:
+    assert Settings.from_env(TOKEN_ONLY).voice == "kokoro:af_heart"
     assert (
         Settings.from_env(TOKEN_ONLY | {"KIT_VOICE": "en_US-amy-medium"}).voice
         == "en_US-amy-medium"

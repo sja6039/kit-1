@@ -1,4 +1,5 @@
-"""Text to speech for Kit's spoken replies (PRD F-5), with Piper on the server's CPU.
+"""Text to speech for Kit's spoken replies (PRD F-5): Kokoro (the default) or Piper, on the
+server's CPU.
 
 The app sends one sentence or short answer at a time to POST /speak, so speech can start
 after the first sentence instead of the whole answer. Kit's answers are full of units ("220 Ω",
@@ -8,6 +9,7 @@ out first.
 Nothing here stores or logs the text or the audio (CLAUDE.md rule 2).
 """
 
+import hashlib
 import io
 import json
 import logging
@@ -20,6 +22,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.request import urlopen
+
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +33,22 @@ MAX_SPEAK_CHARACTERS = 2000
 # Piper's threads. One sentence uses little more than this; the rest of the CPU stays free for
 # /track and the rest of the server.
 MAX_VOICE_THREADS = 2
+
+# Kokoro (Apache 2.0): voices are named "kokoro:<voice>", like "kokoro:af_heart". The int8 model
+# is the one Sam picked the voice on; checksums pin the exact release files.
+KOKORO_PREFIX = "kokoro:"
+KOKORO_RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+KOKORO_MODEL = "kokoro-v1.0.int8.onnx"
+KOKORO_VOICES = "voices-v1.0.bin"
+KOKORO_SHA256 = {
+    KOKORO_MODEL: "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
+    KOKORO_VOICES: "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+}
+KOKORO_SAMPLE_RATE = 24_000
+# Kokoro is about 6 times the work of Piper per sentence, so it gets the container's 4 cores.
+MAX_KOKORO_THREADS = 4
+# A voice's first letter is its accent: a = American, b = British.
+_KOKORO_LANGUAGES = {"a": "en-us", "b": "en-gb"}
 
 # Units after a number, longest first so "kΩ" wins over "Ω" and "mAh" over "mA".
 # (singular, plural)
@@ -131,7 +152,7 @@ class Speaker:
 
 @dataclass(frozen=True)
 class VoiceConfig:
-    voice: str  # a Piper voice name, like "en_US-lessac-medium"
+    voice: str  # "kokoro:af_heart", or a Piper voice name like "en_US-lessac-medium"
     model_dir: Path  # where downloaded voices are kept between restarts
 
 
@@ -180,3 +201,95 @@ class PiperVoiceModel:
         # Piper yields one chunk per sentence.
         for chunk in self._voice.synthesize(text):
             yield chunk.audio_int16_bytes
+
+
+def kokoro_language(voice: str) -> str:
+    """The pronunciation a Kokoro voice was trained for, from its first letter."""
+    language = _KOKORO_LANGUAGES.get(voice[:1])
+    if language is None:
+        raise ValueError(f"{voice!r} isn't an English Kokoro voice (af_, am_, bf_ or bm_)")
+    return language
+
+
+def fetch_file(url: str, path: Path, sha256: str) -> None:
+    """Download `url` to `path` unless it's already there with the right checksum.
+
+    The download goes to a temporary file first, so a failed one never leaves a partial file
+    that looks finished, and a file whose checksum differs is refused.
+    """
+    if path.exists() and _sha256(path) == sha256:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".part")
+    logger.info("downloading %s", path.name)
+    with urlopen(url, timeout=60) as response, partial.open("wb") as out:  # noqa: S310  # https, pinned
+        while chunk := response.read(1 << 20):
+            out.write(chunk)
+    got = _sha256(partial)
+    if got != sha256:
+        partial.unlink()
+        raise RuntimeError(f"{path.name} downloaded with checksum {got}, expected {sha256}")
+    partial.replace(path)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        while chunk := file.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def to_pcm16(audio: Any) -> bytes:
+    """Float samples (-1 to 1) as 16-bit little-endian PCM, clipped."""
+    samples = np.clip(np.asarray(audio, dtype=np.float32), -1.0, 1.0)
+    return (samples * 32767).astype("<i2").tobytes()
+
+
+class KokoroVoiceModel:
+    """VoiceModel backed by Kokoro. The model and voices download on first start (about 120 MB)."""
+
+    def __init__(self, config: VoiceConfig) -> None:
+        # Imported here so tests that never load a voice don't pay for onnxruntime.
+        import onnxruntime  # pyright: ignore[reportMissingTypeStubs]  # publishes no stubs
+        from kokoro_onnx import Kokoro
+
+        # Kokoro's phonemizer logs a harmless "words count mismatch" for every sentence.
+        logging.getLogger("phonemizer").setLevel(logging.ERROR)
+        started = time.perf_counter()
+        self._voice = config.voice.removeprefix(KOKORO_PREFIX)
+        self._language = kokoro_language(self._voice)
+        folder = config.model_dir / "kokoro"
+        for name, sha256 in KOKORO_SHA256.items():
+            fetch_file(KOKORO_RELEASE + name, folder / name, sha256)
+        # A set thread count, as for Piper: onnxruntime's default pins threads to CPUs, which
+        # an LXC container refuses (see Gotchas in docs/kit-1-design.md).
+        options: Any = onnxruntime.SessionOptions()  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        options.intra_op_num_threads = min(os.process_cpu_count() or 1, MAX_KOKORO_THREADS)
+        options.inter_op_num_threads = 1
+        session = onnxruntime.InferenceSession(
+            str(folder / KOKORO_MODEL), sess_options=options, providers=["CPUExecutionProvider"]
+        )
+        self._kokoro = Kokoro.from_session(session, str(folder / KOKORO_VOICES))  # pyright: ignore[reportUnknownMemberType]  # an untyped dict parameter we don't use
+        if self._voice not in self._kokoro.get_voices():
+            raise ValueError(f"Kokoro has no voice {self._voice!r}")
+        # The first synthesis sets up the phonemizer; do it now rather than on Sam's first answer.
+        self._kokoro.create("Ready.", voice=self._voice, lang=self._language)
+        logger.info("voice kokoro:%s ready in %.1fs", self._voice, time.perf_counter() - started)
+
+    @property
+    def sample_rate(self) -> int:
+        return KOKORO_SAMPLE_RATE
+
+    def pcm(self, text: str) -> Iterable[bytes]:
+        audio, rate = self._kokoro.create(text, voice=self._voice, lang=self._language)
+        if rate != KOKORO_SAMPLE_RATE:
+            raise RuntimeError(f"Kokoro returned {rate} Hz, expected {KOKORO_SAMPLE_RATE}")
+        yield to_pcm16(audio)
+
+
+def load_voice_model(config: VoiceConfig) -> VoiceModel:
+    """Kokoro for "kokoro:<voice>" names, Piper for the rest."""
+    if config.voice.startswith(KOKORO_PREFIX):
+        return KokoroVoiceModel(config)
+    return PiperVoiceModel(config)

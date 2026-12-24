@@ -43,7 +43,7 @@ sequenceDiagram
 | Claude | Official `anthropic` Python SDK, model `claude-opus-5-5` |
 | Speech to text | `faster-whisper` on CUDA 12 |
 | Images | Pillow |
-| Text to speech | A local voice model on the homelab: Kokoro first, Piper as the fallback (ticket M2-05 picks one) |
+| Text to speech | Kokoro (`kokoro-onnx`, int8 model) with the Heart voice, on the server's CPU; Piper voices still selectable. See the 2026-12-24 Decision |
 | History and notes | SQLite through Python's built-in `sqlite3`, in the server's data folder |
 | Box tracking | OpenCV CSRT (`opencv-contrib-python-headless`) on the server, checked against a snapshot of each part; see the 2026-12-24 Decision |
 | Server checks | `ruff` (format and lint), `pyright` (strict types), `pytest` |
@@ -524,7 +524,7 @@ Sam's first desk session felt slow and the answers ran long. Timed on real quest
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.
 - **No time zone database in the CUDA image:** Python's `zoneinfo` needs one, so `tzdata` is a server dependency and the zones load from it (`tests/test_timezones.py` checks this with the system database hidden).
-- **onnxruntime in LXC prints `pthread_setaffinity_np failed`** with its default options, which pin each worker thread to a CPU the container won't allow. `PiperVoiceModel` builds its own session with `intra_op_num_threads` set (up to 2), which skips the pinning; any new onnxruntime model needs the same. faster-whisper's speech detector already sets its threads.
+- **onnxruntime in LXC prints `pthread_setaffinity_np failed`** with its default options, which pin each worker thread to a CPU the container won't allow. `PiperVoiceModel` and `KokoroVoiceModel` build their own sessions with `intra_op_num_threads` set (up to 2 and 4), which skips the pinning; any new onnxruntime model needs the same. faster-whisper's speech detector already sets its threads.
 - **Pascal GPU:** stay on the 580 NVIDIA driver branch and CUDA 12 builds. CUDA 13 and libraries like vLLM don't support it. `nvidia-smi` showing "CUDA Version: 13.0" is the driver's ceiling, not a reason to use CUDA 13.
 - **Driver installers:** the host gets the full install (`--dkms --kernel-module-type=proprietary`); `--no-kernel-modules` is only ever run inside the container.
 - **Camera placement matters more than resolution:** overhead, looking straight down, with even light. An angled monitor webcam can't read resistor bands.

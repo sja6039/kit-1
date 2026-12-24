@@ -12,7 +12,7 @@ from kit_server.assistant.budget import BudgetLedger
 from kit_server.assistant.claude import ClaudeAssistant, ClaudeConfig
 from kit_server.assistant.recording import RecordingAssistant
 from kit_server.settings import Settings
-from kit_server.speech.voice import PiperVoiceModel, Speaker, VoiceConfig
+from kit_server.speech.voice import Speaker, VoiceConfig, load_voice_model
 from kit_server.speech.whisper import FasterWhisperModel, WhisperConfig, WhisperTranscriber
 from kit_server.storage.history import HistoryStore
 from kit_server.storage.notebook import NotebookStore
@@ -42,7 +42,7 @@ def run() -> None:
         )
     )
     speaker = Speaker(
-        PiperVoiceModel(VoiceConfig(voice=settings.voice, model_dir=settings.model_dir))
+        load_voice_model(VoiceConfig(voice=settings.voice, model_dir=settings.model_dir))
     )
     history = HistoryStore(settings.data_dir / "kit.db")
     notebook = NotebookStore(settings.data_dir / "kit.db")
