@@ -151,6 +151,8 @@ Claude finds a part once; then an OpenCV tracker on the server follows that patc
 
 ### Decision: style C (bench instrument), kept minimal (2026-12-16)
 
+> Replaced on 2026-12-24 by "Ice + Amber" (below).
+
 Sam picked the bench instrument look and asked to keep it minimal: dark graphite, an amber accent, monospace readouts, one slim status line instead of readout tiles, and the live video taking most of the screen. All colors and type live in one theme file.
 
 - Set aside: the sci-fi HUD (A) and the light, clean style (B); both stay on the look options page.
@@ -574,6 +576,26 @@ M4-04. The SETUP button is now SETTINGS. The first run still shows only the conn
 - **Speak the "why":** when off, Kit reads the answer up to its "Why:" line and only shows the rest. It doesn't affect safety notes: those are said first, whatever the setting.
 - **Effort:** `/ask` takes an optional `effort`. The app sends it only when Sam has picked one; "server default" sends none, so `KIT_CLAUDE_EFFORT` applies as before. The server accepts only `low`, `medium` and `high`: `xhigh` and `max` cost several times more per question, so only the server's `.env` can choose them. Changing effort between questions costs a fresh prompt cache for the next question (the cache is keyed on the request settings).
 - **Delete history** stays where it was, still asking twice.
+
+### Decision: Ice + Amber, the bench instrument evolved toward a minimal HUD (2026-12-24)
+
+M4-06. Sam asked for the look to feel "slightly futuristic but still minimal" and picked Ice + Amber from five palettes on the redesign mockup (claude.ai canvas "KIT-1 UI redesign mockup"). This replaces "style C" above.
+
+| Token | Value | Job |
+|---|---|---|
+| `background` | `#080c11` | Blue-black, cooler than graphite so both accents stand out |
+| `surface` / `raised` / `border` | `#0f151c` / `#1b242e` / `#24313d` | Windows and panels; cards, chips and Sam's bubbles; hairlines |
+| `accent` / `accentBright` | `#4cc9f0` / `#8fdcf5` | Ice cyan: the app itself (wordmark, focus, controls, timers, the core) |
+| `kit` / `kitText` | `#ffb000` / `#ffd27a` | Amber: only Kit (its boxes; its words in the lighter shade) |
+| `danger` | `#ff5a4a` | Safety only, a purer red so it never reads as amber |
+| `ok` | `#4fd1b5` | "Server connected" only |
+
+- Fonts: IBM Plex Sans for reading (replacing Plex Sans Condensed, which was cramped in long answers), IBM Plex Mono for readouts, and Chakra Petch only for the wordmark and big numbers. All three are bundled from `@fontsource`, because the CSP blocks font CDNs.
+- Two accents with separate jobs, so a glance tells who is "speaking": cyan is the app, amber is Kit. Cyan and red-orange also differ in lightness, so the safety colour holds up for colour-blind viewers.
+- Every text and background pair is in `textOnBackgroundPairs` and tested for 4.5:1, including the dark labels on amber, cyan and red box fills.
+- Trade-off: a strong cyan can glare in a dim workshop, so it stays on thin lines, small text and the core; big areas stay dark, and long text stays warm.
+- Set aside: Arc cyan (one accent; Kit's words and the app look the same), Phosphor green (boxes vanish on green mats and PCBs), Plasma violet, and amber on a cooler base (amber and the safety red sit too close).
+- To undo: put the old values back in `theme/theme.ts`; components only read the variables.
 
 ## Gotchas
 

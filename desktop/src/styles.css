@@ -25,8 +25,16 @@ body {
 
 .wordmark {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 22px;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--color-accent);
+}
+
+/* Big readouts (timers, figures): the squared display face, never for sentences. */
+.display {
+  font-family: var(--font-display);
 }
 
 .status {
@@ -53,6 +61,7 @@ body {
   overflow: hidden;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
+  border-radius: 12px;
 }
 
 /* The whole frame stays visible (contain), so what Kit sees is what Sam sees. */
@@ -82,8 +91,10 @@ body {
   gap: 8px;
 }
 
+/* Controls float on the video as small glass chips instead of a bar. */
 .video-controls .button {
-  background: var(--color-surface);
+  background: rgb(8 12 17 / 72%);
+  border-color: transparent;
   font-size: 12px;
 }
 
@@ -138,7 +149,7 @@ body {
   margin: 0;
   font-size: 24px;
   line-height: 1.35;
-  color: var(--color-accent);
+  color: var(--color-kit-text);
   white-space: pre-wrap;
 }
 
@@ -151,6 +162,8 @@ body {
   margin: 8px 0 0;
   padding: 8px 10px;
   border-left: 3px solid var(--color-border);
+  border-radius: 0 8px 8px 0;
+  background: var(--color-surface);
   font-size: 16px;
 }
 
@@ -160,7 +173,7 @@ body {
 }
 
 .ok {
-  color: var(--color-text);
+  color: var(--color-ok);
 }
 
 /* --- Controls --------------------------------------------------------------------------- */
@@ -179,6 +192,7 @@ body {
   background: transparent;
   color: var(--color-text);
   border: 1px solid var(--color-border);
+  border-radius: 8px;
   padding: 6px 10px;
   cursor: pointer;
 }
@@ -190,7 +204,9 @@ body {
 
 .button.primary {
   border-color: var(--color-accent);
-  color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-background);
+  font-weight: 600;
 }
 
 .button.danger {
@@ -204,9 +220,10 @@ body {
 }
 
 .field {
-  background: var(--color-surface);
+  background: var(--color-background);
   color: var(--color-text);
   border: 1px solid var(--color-border);
+  border-radius: 8px;
   padding: 8px 10px;
 }
 
@@ -266,7 +283,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--color-surface);
+  background: rgb(15 21 28 / 92%);
+  backdrop-filter: blur(14px);
   border-left: 1px solid var(--color-border);
   overflow-y: auto;
 }
@@ -300,6 +318,8 @@ body {
   flex-direction: column;
   min-height: 0;
   border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
   background: var(--color-surface);
 }
 
@@ -389,8 +409,9 @@ body {
 .safety-callout {
   margin: 4px 0 12px;
   padding: 10px 12px;
-  border: 2px solid var(--color-danger);
-  border-left-width: 6px;
+  border: 1px solid var(--color-danger);
+  border-left-width: 4px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
 }
 
@@ -418,8 +439,9 @@ body {
   gap: 10px;
   margin: 0 0 8px;
   padding: 8px 10px;
-  border: 2px solid var(--color-accent);
-  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
 }
 
 .reminder .label {
@@ -448,6 +470,8 @@ body {
 
 .countdown {
   min-width: 4.5em;
+  font-family: var(--font-display);
+  font-size: 16px;
   color: var(--color-accent);
 }
 
@@ -461,7 +485,8 @@ body {
   z-index: 10;
   max-width: 360px;
   padding: 14px 16px;
-  border: 2px solid var(--color-danger);
+  border: 1px solid var(--color-danger);
+  border-radius: 10px;
   background: var(--color-surface);
   box-shadow: 0 6px 24px rgb(0 0 0 / 50%);
 }
@@ -495,8 +520,11 @@ body {
 
 .kit-box {
   position: absolute;
-  border: 3px solid var(--color-accent);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 60%);
+  border: 2px solid var(--color-kit);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 60%),
+    0 0 0 4px color-mix(in srgb, var(--color-kit) 18%, transparent);
 }
 
 .kit-box-label {
@@ -506,9 +534,11 @@ body {
   margin-bottom: 2px;
   padding: 1px 6px;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 4px;
   color: var(--color-background);
-  background: var(--color-accent);
+  background: var(--color-kit);
 }
 
 .kit-box.label-inside .kit-box-label {

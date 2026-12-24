@@ -59,7 +59,7 @@ kit-1/
     package.json            # scripts: typecheck, lint, format, test, build
     src/                    # React UI
       App.tsx               # setup until the server is known, then the bench
-      theme/                # the one home for colors and type (style C), plus a contrast check
+      theme/                # the one home for colors and type (Ice + Amber), plus a contrast check
       bench/                # the main screen and the question state (a tested reducer)
       audio/                # microphone recording and WAV encoding (16 kHz mono)
       ptt/                  # the push-to-talk hotkey

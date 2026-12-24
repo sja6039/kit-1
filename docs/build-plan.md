@@ -2,7 +2,7 @@
 
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
-> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01 and M4-02 done; M4-04 in review.
+> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01, M4-02 and M4-04 done; the interface redesign (M4-06 to M4-09) in review.
 
 ## Stage 0: Setup
 
@@ -59,6 +59,10 @@ M0-01 needs the Proxmox host or `sudo`, so Sam does it; Claude writes [new-kit-h
 | M4-03 | Follow-up questions within a session | "And the one next to it?" works |
 | M4-04 | Settings screen: hotkey, camera, mute, speak the "why", effort, delete history | Every setting survives a restart |
 | M4-05 | Only if M3-04 missed 80%: local detector on the Titan Xp to tighten boxes | Test set hit rate 80% or better |
+| M4-06 | Desktop: Ice + Amber theme (cyan for the app, amber for Kit, red for safety) and fonts, in the one theme file | Every text and background pair passes the contrast test; the app reads as the mockup |
+| M4-07 | Desktop: windows Sam can drag, resize, snap, hide and maximize; taskbar; saved layouts (Ctrl+1/2/3); datasheet pages follow their window | Layouts survive a restart; the video window can't be closed |
+| M4-08 | Desktop: the session as chat bubbles (Sam right, Kit left, safety first in its own bubble) | Follow-ups read back and forth; nothing is kept after the app closes |
+| M4-09 | Desktop: Kit's core ring (idle, listening, thinking, speaking), the glowing edge while listening, the startup check, boxes that lock on | Each state is visible from the desk; motion stops under reduce-motion |
 
 ## Stage 5: Later (needs a PRD change first)
 
