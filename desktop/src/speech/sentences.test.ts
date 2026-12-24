@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sentences } from "./sentences";
+import { sentences, withoutWhy } from "./sentences";
 
 describe("sentences", () => {
   it("splits on sentence ends and keeps the why line", () => {
@@ -31,5 +31,21 @@ describe("sentences", () => {
     const parts = sentences(long);
     expect(parts.length).toBeGreaterThan(1);
     for (const part of parts) expect(part.length).toBeLessThanOrEqual(400);
+  });
+});
+
+describe("withoutWhy", () => {
+  it("keeps the answer and drops the Why line", () => {
+    expect(withoutWhy("Use the 10k on the left.\nWhy: it sets the gain to 11.")).toBe(
+      "Use the 10k on the left.",
+    );
+    expect(withoutWhy("Use the 10k. Why: it sets the gain.")).toBe("Use the 10k.");
+  });
+
+  it("leaves an answer without a Why alone", () => {
+    expect(withoutWhy("Ohm's law: V = I × R.")).toBe("Ohm's law: V = I × R.");
+    expect(withoutWhy("Nobody knows why: it's a mystery.")).toBe(
+      "Nobody knows why: it's a mystery.",
+    );
   });
 });

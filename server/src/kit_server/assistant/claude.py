@@ -137,7 +137,7 @@ class ClaudeAssistant:
 
         for _turn in range(MAX_TURNS):
             try:
-                response = await self._send(messages)
+                response = await self._send(messages, question.effort or self._config.effort)
             except anthropic.APIError as error:
                 _log_api_error(error)
                 return _unavailable()
@@ -203,7 +203,7 @@ class ClaudeAssistant:
             result.get("is_error") for result in results
         )
 
-    async def _send(self, messages: list[BetaMessageParam]) -> BetaMessage:
+    async def _send(self, messages: list[BetaMessageParam], effort: str) -> BetaMessage:
         return await self._client.beta.messages.create(
             model=self._config.model,
             max_tokens=MAX_TOKENS,
@@ -221,7 +221,7 @@ class ClaudeAssistant:
             messages=messages,
             tools=self._toolbox.definitions(),
             # Thinking is always on for Opus 5.5; effort is the only control.
-            output_config={"effort": self._config.effort},  # pyright: ignore[reportArgumentType]  # validated in settings
+            output_config={"effort": effort},  # pyright: ignore[reportArgumentType]  # validated in settings and /ask
             betas=[FALLBACK_BETA],
             fallbacks="default",
         )

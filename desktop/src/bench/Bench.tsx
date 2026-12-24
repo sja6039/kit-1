@@ -14,11 +14,12 @@ import { TrackSession, applyTracked, toTrackBoxes, trackSize, trackUrl } from ".
 import { MAX_RECORDING_SECONDS } from "../audio/wav";
 import { HistoryPanel } from "../history/HistoryPanel";
 import { NotesPanel } from "../notes/NotesPanel";
-import { HOTKEY_LABEL, usePushToTalk } from "../ptt/hotkey";
+import { DEFAULT_HOTKEY, hotkeyById, usePushToTalk } from "../ptt/hotkey";
+import { DEFAULT_PREFERENCES, type Preferences } from "../settings/preferences";
 import type { Settings } from "../settings/settings";
 import { loadMuted, saveMuted } from "../speech/mute";
 import { SpeechQueue, webAudioPlayer } from "../speech/queue";
-import { sentences } from "../speech/sentences";
+import { sentences, withoutWhy } from "../speech/sentences";
 import { TabPanel } from "../tabs/TabPanel";
 import { tauriTabHost } from "../tabs/host";
 import { initialTabs, tabsReducer } from "../tabs/tabs";
@@ -35,13 +36,16 @@ type ServerState = "checking" | "connected" | "unreachable";
 
 export function Bench({
   settings,
+  preferences = DEFAULT_PREFERENCES,
   timers,
   onOpenSettings,
 }: {
   settings: Settings;
+  preferences?: Preferences;
   timers: TimerStore;
   onOpenSettings: () => void;
 }) {
+  const hotkey = hotkeyById(preferences.hotkeyId) ?? DEFAULT_HOTKEY;
   const client = useMemo(() => createClient(settings), [settings]);
   const [state, dispatch] = useReducer(conversationReducer, initialConversation);
   const [tabs, dispatchTabs] = useReducer(tabsReducer, initialTabs);
@@ -192,6 +196,7 @@ export function Bench({
       const reply = await client.ask(wav, SESSION_ID, {
         image: captured?.jpeg ?? null,
         timers: timers.askField(),
+        ...(preferences.effort === "server" ? {} : { effort: preferences.effort }),
       });
       dispatch({ type: "replied", reply });
       setAnswers((count) => count + 1);
@@ -206,7 +211,8 @@ export function Bench({
         }
         // The safety note is heard first (PRD F-8), then the answer.
         const note = safetyNote(reply.actions);
-        speakAnswer([...(note ? [note] : []), ...sentences(reply.text)]);
+        const spoken = preferences.speakWhy ? reply.text : withoutWhy(reply.text);
+        speakAnswer([...(note ? [note] : []), ...sentences(spoken)]);
         for (const tab of tabsToOpen(reply.actions)) dispatchTabs({ type: "open", ...tab });
       }
     } catch (problem) {
@@ -217,7 +223,7 @@ export function Bench({
     }
   }
 
-  usePushToTalk(press, () => void release());
+  usePushToTalk(hotkey, press, () => void release());
   const stopAtLimit = useEffectEvent(() => void release());
 
   // Count the seconds while listening, and stop just before the server's 60-second limit.
@@ -310,7 +316,7 @@ export function Bench({
           NOTES (N)
         </button>
         <button className="button mono" type="button" onClick={onOpenSettings}>
-          SETUP
+          SETTINGS
         </button>
       </header>
 
@@ -403,7 +409,7 @@ export function Bench({
           ? `● LISTENING ${String(listeningSeconds)}s — RELEASE TO ASK`
           : state.phase === "thinking"
             ? "THINKING…"
-            : `HOLD ${HOTKEY_LABEL} TO TALK · F11 FULL SCREEN`}
+            : `HOLD ${hotkey.label} TO TALK · F11 FULL SCREEN`}
       </footer>
     </div>
   );

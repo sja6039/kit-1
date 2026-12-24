@@ -64,7 +64,7 @@ kit-1/
       audio/                # microphone recording and WAV encoding (16 kHz mono)
       ptt/                  # the push-to-talk hotkey
       api/                  # client for the Kit server
-      settings/             # server address and token; the setup screen
+      settings/             # server address and token, Sam's preferences (preferences.ts); the settings screen
       camera/               # live video, camera picker and on/off; grabs the question frame (memory only)
       tabs/                 # the tab panel: https-only tab state, native child webviews (host.ts)
       speech/               # speaking answers: sentence splitting, the play queue, mute

@@ -106,6 +106,15 @@ async def test_sends_model_effort_prompt_and_fallbacks(tmp_path: Path) -> None:
     assert FALLBACK_BETA in fake.requests[0].headers["anthropic-beta"]
 
 
+async def test_the_question_s_effort_overrides_the_server_s(tmp_path: Path) -> None:
+    fake = FakeClaude(message())
+    assistant, _ = make(fake, tmp_path)
+
+    await assistant.ask(replace(QUESTION, effort="high"))
+
+    assert fake.bodies[0]["output_config"] == {"effort": "high"}
+
+
 async def test_budget_reached_skips_claude(tmp_path: Path) -> None:
     fake = FakeClaude()  # any request would fail: no replies queued
     assistant, ledger = make(fake, tmp_path, cap=1.0)

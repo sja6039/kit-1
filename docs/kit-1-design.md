@@ -520,6 +520,37 @@ Sam's first desk session felt slow and the answers ran long. Timed on real quest
 - The safety test set still passes after the prompt change: 10 of 10 risks flagged, no false alarms ($0.13 a run, down from $0.42).
 - When follow-up questions (M4-03) keep earlier turns, a turn that ended without results needs placeholder tool results added before it's sent again.
 
+### Decision: Kit speaks with Kokoro's Heart voice, on the CPU (2026-12-24)
+
+After his first desk session Sam wanted "a much better voice" than Piper's `en_US-lessac-medium`. He listened to the same Kit answer in nine Kokoro voices and three Piper ones and picked Kokoro's `af_heart`.
+
+- Kokoro (82M parameters, Apache 2.0) runs through `kokoro-onnx` on the CPU: about 1.5 s for a first sentence on the 2-CPU dev container (Piper: 0.2 s), so speech starts about a second later than before. It's still faster than it speaks, so later sentences are ready in time. The int8 model is the one Sam picked on.
+- The model and voices (about 120 MB) download on first start into the models volume from the `kokoro-onnx` release, checked against pinned SHA-256 sums; a mismatch stops the server rather than loading an unknown file.
+- `KIT_VOICE` picks the voice: `kokoro:<voice>` for Kokoro (American and British English voices), any other name for Piper. Going back to Piper is a one-line `.env` change.
+- Still on the CPU: Kokoro on the GPU would need `onnxruntime-gpu`, which replaces the `onnxruntime` package Piper and Whisper's speech detector use. Worth trying if the extra second bothers Sam.
+- For more realism later: larger open voice models (Orpheus, Chatterbox and others) mostly need newer GPUs than the Titan Xp and would need testing; cloud voices cost money and send answer text outside, so they need Sam's OK (PRD).
+
+### Decision: the app follows boxes one frame at a time, and falls back to pinned (2026-12-24)
+
+M4-02, the app side of `/track`. When an answer brings boxes, Bench opens a `TrackSession` (`overlay/track.ts`) and keeps it until the boxes are cleared.
+
+- Frames are tracked at the captured frame's size scaled to fit 1280×720 (a full HD camera tracks at 1280×720). Boxes are scaled into those pixels going out and back into the captured frame's pixels coming in, so drawing (`placeBoxes`) is unchanged.
+- The first frame sent is the captured one, redrawn at the tracking size, so each box's snapshot is of what Claude saw. After that, a live frame goes after each reply and at least 66 ms after the last, so at most about 15 a second and never ahead of the server. Frames are JPEG at quality 0.8, sent as a `Blob`.
+- Boxes glide between updates (an 80 ms CSS transition, off under reduced motion). A lost box fades, turns dashed and reads "LOST TRACK", where its part was last seen.
+- Any error (no `/track` on an older server, a bad token, the camera turned off) ends the session quietly and the boxes stay pinned where they last were, as before tracking existed.
+- The CSP's `connect-src` now allows `ws://*:8700` and `wss://*:8700`.
+- Checked end to end: the app's `TrackSession` against a real uvicorn `/track` followed a generated chip sliding 234 px across 40 frames to within 1 px, at 15 frames a second.
+
+### Decision: settings live in the app, and effort is per question with a cap (2026-12-24)
+
+M4-04. The SETUP button is now SETTINGS. The first run still shows only the connection; from the bench the same screen adds Sam's preferences under it.
+
+- **Kept in the app's local storage**, so every setting survives a restart. The camera (`kit.camera`) and mute (`kit.muted`) keep the keys they already had; the hotkey, speaking the "why" and effort share `kit.preferences`. A damaged or unknown saved value falls back to its default on its own, so one bad value doesn't reset the rest.
+- **Hotkey:** a choice from four combinations (Ctrl+Shift+Space, Ctrl+Alt+Space, Ctrl+Shift+K, F9) rather than "press any key". A free choice could pick a combination Windows or another app owns, or one that types into other apps, and a global hotkey that fails to register is silent.
+- **Speak the "why":** when off, Kit reads the answer up to its "Why:" line and only shows the rest. It doesn't affect safety notes: those are said first, whatever the setting.
+- **Effort:** `/ask` takes an optional `effort`. The app sends it only when Sam has picked one; "server default" sends none, so `KIT_CLAUDE_EFFORT` applies as before. The server accepts only `low`, `medium` and `high`: `xhigh` and `max` cost several times more per question, so only the server's `.env` can choose them. Changing effort between questions costs a fresh prompt cache for the next question (the cache is keyed on the request settings).
+- **Delete history** stays where it was, still asking twice.
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

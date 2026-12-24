@@ -39,3 +39,12 @@ function chunk(sentence: string): string[] {
   if (rest.trim()) pieces.push(rest.trim());
   return pieces;
 }
+
+/**
+ * The part of an answer to speak when Sam has turned off "speak the why" (M4-04): everything
+ * before the "Why:" line. The whole answer is still shown.
+ */
+export function withoutWhy(text: string): string {
+  const at = text.search(/(^|\s)Why:/);
+  return at === -1 ? text : text.slice(0, at).trim();
+}

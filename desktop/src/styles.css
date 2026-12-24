@@ -231,6 +231,24 @@ body {
   gap: 8px;
 }
 
+/* Sam's preferences (M4-04), under the connection. */
+.setup-form.preferences {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--color-accent);
+}
+
 .danger-zone {
   margin-top: 32px;
 }

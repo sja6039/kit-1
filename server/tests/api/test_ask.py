@@ -156,6 +156,43 @@ def test_image_and_timers_are_optional() -> None:
     assert assistant.questions[0].timers == []
 
 
+@pytest.mark.parametrize("effort", ["low", "medium", "high"])
+def test_the_app_can_choose_the_effort(effort: str) -> None:
+    assistant = FakeAssistant()
+
+    response = post(
+        make_client(assistant=assistant),
+        audio=make_wav(),
+        data={"session_id": "s-1", "effort": effort},
+    )
+
+    assert response.status_code == 200
+    assert assistant.questions[0].effort == effort
+
+
+def test_without_an_effort_the_server_setting_applies() -> None:
+    assistant = FakeAssistant()
+
+    post(make_client(assistant=assistant), audio=make_wav())
+
+    assert assistant.questions[0].effort is None
+
+
+@pytest.mark.parametrize("effort", ["max", "xhigh", "LOW", "fast"])
+def test_costly_or_unknown_efforts_are_refused(effort: str) -> None:
+    assistant = FakeAssistant()
+
+    response = post(
+        make_client(assistant=assistant),
+        audio=make_wav(),
+        data={"session_id": "s-1", "effort": effort},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["field"] == "effort"
+    assert assistant.questions == []
+
+
 # --- Not answered (200 with a reason) ---------------------------------------------------------
 
 
