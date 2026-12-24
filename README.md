@@ -98,7 +98,7 @@ On first run it asks for the server's address (like `192.168.1.50`; port 8700 is
 
 The main screen is a desktop of windows (desk video, chat, docs, notes, history, timers): drag one by its title bar, resize it from its bottom-right corner, drop it on the left or right edge to fill that half, or on the top edge to fill the screen (double-click the title bar to maximize or restore). The chat window shows the session as bubbles, yours on the right and Kit's on the left, with a safety note in its own red bubble before the answer it belongs to. The taskbar at the bottom shows and hides windows; the desk video can't be hidden. Where everything sits is kept across restarts.
 
-Kit's core, the ring by the wordmark and on the taskbar, shows what it's doing: it breathes when ready, pulses while listening (and the screen's edge glows), spins while thinking, and beats amber while speaking. "Kit online" shows for a moment the first time the server answers.
+Kit's core, the firefly by the wordmark and on the talk bar, shows what Kit is doing with its tail light: a soft breathing glow when ready, filled wings and a fast cyan pulse while listening (and the screen's edge glows), a ring turning round the tail while thinking, and a bright beating glow while speaking. "Kit online" shows for a moment the first time the server answers.
 
 ### Install it on Windows
 

@@ -907,65 +907,107 @@ body {
   align-self: center;
 }
 
-.kit-core circle {
-  fill: none;
-  transform-origin: 20px 20px;
+/* The firefly (docs/brand/kit-logo.svg): cyan body, amber tail. The tail is the light. */
+/* Only the animated parts turn and scale round the tail; the wings keep their own rotation. */
+.fly-halo,
+.fly-orbit,
+.fly-tail {
+  transform-origin: 32px 44px;
 }
 
-.core-track {
-  stroke: var(--color-border);
-  stroke-width: 2;
-}
-
-.core-ring {
+.fly-wing {
+  fill: color-mix(in srgb, var(--color-accent) 18%, transparent);
   stroke: var(--color-accent);
-  stroke-width: 2;
+  stroke-width: 2.5;
 }
 
-.core-inner {
-  stroke: color-mix(in srgb, var(--color-accent) 35%, transparent);
-  stroke-width: 1;
-  stroke-dasharray: 3 4;
+.fly-antennae {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
 }
 
-.core-centre {
-  fill: var(--color-accent) !important;
+.fly-body {
+  fill: var(--color-accent);
 }
 
-.kit-core.idle .core-ring {
+.fly-tail {
+  fill: var(--color-kit);
+  opacity: 0.75;
+}
+
+.fly-bands {
+  stroke: var(--color-background);
+  stroke-opacity: 0.3;
+  stroke-width: 1.5;
+}
+
+.fly-halo {
+  fill: var(--color-kit);
+  opacity: 0;
+}
+
+.fly-orbit {
+  fill: none;
+  stroke: var(--color-kit);
+  stroke-width: 2.5;
+  stroke-dasharray: 14 9;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+/* Idle: a soft glow that breathes. */
+.kit-core.idle .fly-halo.inner {
+  opacity: 0.15;
   animation: core-breathe 3s ease-in-out infinite;
 }
 
-.kit-core.listening .core-ring {
-  stroke-width: 3;
+/* Listening: wings filled, tail lit, a cyan glow pulsing fast. */
+.kit-core.listening .fly-wing {
+  fill: color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+
+.kit-core.listening .fly-tail,
+.kit-core.speaking .fly-tail {
+  opacity: 1;
+}
+
+.kit-core.listening .fly-halo {
+  fill: var(--color-accent); /* cyan like the listening edge, so it never looks like speaking */
+  opacity: 0.2;
   animation: core-pulse 0.9s ease-in-out infinite;
 }
 
-.kit-core.thinking .core-ring {
-  stroke-width: 3;
-  stroke-dasharray: 22 78;
-  stroke-linecap: round;
-  animation: core-spin 0.9s linear infinite;
+/* Thinking: a dashed ring turns round the tail. */
+.kit-core.thinking .fly-orbit {
+  opacity: 1;
+  animation: core-spin 1.2s linear infinite;
 }
 
-.kit-core.thinking .core-inner {
-  animation: core-spin 3s linear infinite reverse;
+/* Speaking: the tail burns bright with its full glow and beats. */
+.kit-core.speaking .fly-halo.outer {
+  opacity: 0.14;
 }
 
-.kit-core.speaking .core-centre {
-  fill: var(--color-kit) !important;
+.kit-core.speaking .fly-halo.inner {
+  opacity: 0.3;
+}
+
+.kit-core.speaking .fly-tail,
+.kit-core.speaking .fly-halo {
   animation: core-beat 0.6s ease-in-out infinite;
 }
 
 @keyframes core-breathe {
   50% {
-    opacity: 0.45;
+    opacity: 0.4;
   }
 }
 
 @keyframes core-pulse {
   50% {
-    opacity: 0.55;
+    opacity: 0.45;
   }
 }
 
@@ -977,7 +1019,7 @@ body {
 
 @keyframes core-beat {
   30% {
-    transform: scale(1.25);
+    transform: scale(1.12);
   }
 }
 
@@ -1079,7 +1121,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kit-core circle,
+  .kit-core *,
   .kit-box,
   .kit-box::after,
   .startup {

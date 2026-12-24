@@ -16,4 +16,11 @@ describe("KitCore", () => {
     render(<KitCore state={state} />);
     expect(screen.getByRole("img", { name: label }).getAttribute("class")).toContain(state);
   });
+
+  it("is Kit's firefly, with the tail as the light and a ring for thinking", () => {
+    const { container } = render(<KitCore state="thinking" />);
+    expect(container.querySelectorAll(".fly-wing")).toHaveLength(2);
+    expect(container.querySelector(".fly-tail")).not.toBeNull();
+    expect(container.querySelector(".fly-orbit")).not.toBeNull();
+  });
 });
