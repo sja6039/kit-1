@@ -7,8 +7,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from "react";
 import { createClient, KitError } from "../api/client";
 import { startRecording, type Recording } from "../audio/recorder";
+import { rescaleJpeg } from "../camera/camera";
 import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
 import { highlightBoxes, type PinnedBoxes } from "../overlay/boxes";
+import { TrackSession, applyTracked, toTrackBoxes, trackSize, trackUrl } from "../overlay/track";
 import { MAX_RECORDING_SECONDS } from "../audio/wav";
 import { HistoryPanel } from "../history/HistoryPanel";
 import { NotesPanel } from "../notes/NotesPanel";
@@ -66,6 +68,42 @@ export function Bench({
   );
   const recording = useRef<Promise<Recording> | null>(null);
   const videoWell = useRef<VideoWellHandle>(null);
+  /** The /track connection moving the pinned boxes with their parts (M4-02). */
+  const tracking = useRef<TrackSession | null>(null);
+
+  function clearBoxes() {
+    tracking.current?.stop();
+    tracking.current = null;
+    setPinned(null);
+  }
+
+  /** Follow `start`'s boxes on the live video, starting from the frame they were drawn on. */
+  function followBoxes(start: PinnedBoxes, jpeg: Uint8Array) {
+    tracking.current?.stop();
+    const size = trackSize(start.frame);
+    const session = new TrackSession({
+      url: trackUrl(settings.serverUrl),
+      token: settings.token,
+      boxes: toTrackBoxes(start.boxes, size),
+      size,
+      firstFrame: () => rescaleJpeg(jpeg, size),
+      nextFrame: () => videoWell.current?.grabFrame(size) ?? Promise.resolve(null),
+      onBoxes: (tracked) => {
+        // A late reply from a session that's been replaced or stopped changes nothing.
+        if (tracking.current !== session) return;
+        setPinned((current) => current && applyTracked(current, tracked, size));
+      },
+    });
+    tracking.current = session;
+  }
+
+  // Leaving the bench stops following boxes.
+  useEffect(() => {
+    const sessions = tracking;
+    return () => {
+      sessions.current?.stop();
+    };
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -131,7 +169,7 @@ export function Bench({
   function press() {
     if (state.phase !== "ready") return;
     speech.stop(); // a new question cuts Kit off
-    setPinned(null); // and clears its boxes
+    clearBoxes(); // and clears its boxes
     setListeningSeconds(0);
     dispatch({ type: "pressed" });
     const started = startRecording();
@@ -167,7 +205,9 @@ export function Bench({
         const boxes = highlightBoxes(reply.actions);
         // Pinned to the frame they were drawn on, whose size we kept at capture.
         if (captured && boxes.length > 0) {
-          setPinned({ boxes, frame: { width: captured.width, height: captured.height } });
+          const start = { boxes, frame: { width: captured.width, height: captured.height } };
+          setPinned(start);
+          followBoxes(start, captured.jpeg);
         }
         // The safety note is heard first (PRD F-8), then the answer.
         const note = safetyNote(reply.actions);
@@ -201,6 +241,7 @@ export function Bench({
   }, [state.phase]);
 
   const toggleMuteFromKey = useEffectEvent(toggleMute);
+  const clearBoxesFromKey = useEffectEvent(clearBoxes);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -225,7 +266,7 @@ export function Bench({
         setPanel((open) => (open === "notes" ? null : "notes"));
       } else if (event.key === "Escape") {
         setPanel(null);
-        setPinned(null);
+        clearBoxesFromKey();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -280,13 +321,7 @@ export function Bench({
       </header>
 
       <div className={`bench ${tabs.tabs.length > 0 ? "with-tabs" : ""}`}>
-        <VideoWell
-          ref={videoWell}
-          pinned={pinned}
-          onClearBoxes={() => {
-            setPinned(null);
-          }}
-        />
+        <VideoWell ref={videoWell} pinned={pinned} onClearBoxes={clearBoxes} />
 
         {tabs.tabs.length > 0 && (
           <TabPanel state={tabs} dispatch={dispatchTabs} host={tabHost} covered={panel !== null} />

@@ -93,7 +93,11 @@ async def test_sends_model_effort_prompt_and_fallbacks(tmp_path: Path) -> None:
     (body,) = fake.bodies
     assert body["model"] == "claude-opus-5-5"
     assert body["output_config"] == {"effort": "low"}
-    assert body["system"] == SYSTEM_PROMPT
+    # The prompt and tools are cached for an hour; the question itself automatically.
+    assert body["system"] == [
+        {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral", "ttl": "1h"}}
+    ]
+    assert body["cache_control"] == {"type": "ephemeral"}
     assert body["messages"] == [
         {"role": "user", "content": [CONTEXT, {"type": "text", "text": "Kit, what's Ohm's law?"}]}
     ]
@@ -531,3 +535,90 @@ async def test_the_current_project_is_in_the_kit_line(tmp_path: Path) -> None:
 
     context = fake.bodies[0]["messages"][0]["content"][0]["text"]
     assert context.endswith("Camera: off, no image.\nCurrent project: LED cube.")
+
+
+async def test_an_answer_written_with_its_highlight_finishes_in_one_round(tmp_path: Path) -> None:
+    fake = FakeClaude(
+        message(
+            None,
+            stop_reason="tool_use",
+            content=[
+                {"type": "text", "text": "That's the 555, boxed as U1."},
+                tool_call(
+                    "highlight",
+                    {"boxes": [{"label": "U1", "x1": 10, "y1": 10, "x2": 60, "y2": 40}]},
+                ),
+            ],
+        )
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox())
+
+    result = await assistant.ask(replace(QUESTION, image=frame((800, 600)), image_kind="jpeg"))
+
+    assert isinstance(result, Answered)
+    assert result.text == "That's the 555, boxed as U1."
+    assert [type(a) for a in result.actions] == [HighlightAction]
+    assert len(fake.bodies) == 1  # no second round
+
+
+async def test_a_tool_call_without_an_answer_still_gets_its_result(tmp_path: Path) -> None:
+    fake = FakeClaude(
+        message(
+            None,
+            stop_reason="tool_use",
+            content=[tool_call("open_tab", {"url": "https://example.com/p", "title": "p"})],
+        ),
+        message("The pinout is open."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert result.text == "The pinout is open."
+    assert len(fake.bodies) == 2
+
+
+async def test_a_failed_action_goes_back_to_claude_even_with_an_answer(tmp_path: Path) -> None:
+    fake = FakeClaude(
+        message(
+            None,
+            stop_reason="tool_use",
+            content=[
+                {"type": "text", "text": "Opening it."},
+                tool_call("open_tab", {"url": "file:///C:/x", "title": "x"}),
+            ],
+        ),
+        message("I can't open local files."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=KIT_TOOLS)
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert result.text == "I can't open local files."
+    assert fake.bodies[1]["messages"][2]["content"][0]["is_error"] is True
+
+
+async def test_a_tool_whose_result_claude_needs_gets_a_second_round(tmp_path: Path) -> None:
+    notebook = NotebookStore(tmp_path / "kit.db")
+    notebook.start_project("LED cube")  # made up (CLAUDE.md rule 2)
+    notebook.add_note("pin 4 is TX")  # made up
+    fake = FakeClaude(
+        message(
+            None,
+            stop_reason="tool_use",
+            content=[
+                {"type": "text", "text": "Let me check your notes."},
+                tool_call("search_notes", {"query": "pin 4"}),
+            ],
+        ),
+        message("You noted pin 4 is TX."),
+    )
+    assistant, _ = make(fake, tmp_path, toolbox=make_kit_toolbox(notebook))
+
+    result = await assistant.ask(QUESTION)
+
+    assert isinstance(result, Answered)
+    assert result.text == "You noted pin 4 is TX."
+    assert len(fake.bodies) == 2
