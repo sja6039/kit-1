@@ -61,6 +61,8 @@ kit-1/
       App.tsx               # setup until the server is known, then the bench
       theme/                # the one home for colors and type (Ice + Amber), plus a contrast check
       bench/                # the main screen and the question state (a tested reducer)
+      core/                 # Kit's core ring and its four states (idle, listening, thinking, speaking)
+      startup/              # the "Kit online" check shown once per run
       chat/                 # this session as chat bubbles (ChatLog.tsx)
       workspace/            # the desktop of windows: layout maths and saved layouts (layout.ts), one window (Window.tsx)
       audio/                # microphone recording and WAV encoding (16 kHz mono)

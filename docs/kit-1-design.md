@@ -624,6 +624,17 @@ M4-08. The chat window replaces "YOU ASKED / KIT", which showed only the last qu
 - The chat lives in the conversation reducer, in memory only, capped at 80 bubbles. Closing the app clears it; past questions are in the history window, from the server's database (rule 2 is unchanged: nothing new is stored).
 - Set aside for now: the camera frame as a thumbnail in Kit's bubble (it would keep an image in memory for the whole session), timer chips inside the bubble, and lighting up the sentence being spoken.
 
+### Decision: Kit's core is the one animated thing, and listening lights the screen's edge (2026-12-24)
+
+M4-09, the "assistant moments" from the redesign mockup.
+
+- **The core:** a small ring by the wordmark and on the taskbar. Idle it breathes slowly; listening it thickens and pulses; thinking a short arc spins with a dashed inner ring turning the other way; speaking the centre beats in Kit's amber. Everything else on screen stays still, so the core reads from across the desk. Speaking runs from the first sound to the end of Kit's voice, reminders included.
+- **Listening edge:** while the hotkey is held, the whole screen's edge glows cyan, so Sam knows Kit is listening with his eyes on the work.
+- **"Kit online":** the first time the server answers in an app run, a short check (server connected, timers running, voice on or muted) shows for 2.6 seconds and fades, and Kit says "Kit online." unless muted. It doesn't repeat after the settings screen.
+- **Lock-on:** a new box closes in from a little larger and a scan line sweeps it once, so a box that just appeared catches the eye. Boxes that follow their part don't replay it.
+- **Reduce motion:** under Windows' reduce-motion setting every one of these stops; each core state still differs in shape and colour.
+- Set aside: the video zooming in on a locked part (it would change what Sam sees from what Kit saw), sound effects for each state, and the "Hey Kit" wake word (still a Stage 5 PRD change).
+
 ## Gotchas
 
 - **Python version in Docker:** uv installs the newest Python unless told otherwise, and some wheels lag behind (onnxruntime had none for 3.15). The Dockerfile pins `UV_PYTHON=3.13`, `server/.python-version` matches it so CI tests the same version, and `requires-python` stops at `<3.15`.

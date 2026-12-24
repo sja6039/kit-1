@@ -15,6 +15,9 @@ import {
 } from "react";
 import { createClient, KitError } from "../api/client";
 import { ChatLog } from "../chat/ChatLog";
+import { coreState } from "../core/core";
+import { KitCore } from "../core/KitCore";
+import { StartupCheck } from "../startup/StartupCheck";
 import { startRecording, type Recording } from "../audio/recorder";
 import { rescaleJpeg } from "../camera/camera";
 import { VideoWell, type VideoWellHandle } from "../camera/VideoWell";
@@ -27,7 +30,7 @@ import { DEFAULT_HOTKEY, hotkeyById, usePushToTalk } from "../ptt/hotkey";
 import { DEFAULT_PREFERENCES, type Preferences } from "../settings/preferences";
 import type { Settings } from "../settings/settings";
 import { loadMuted, saveMuted } from "../speech/mute";
-import { SpeechQueue, webAudioPlayer } from "../speech/queue";
+import { SpeechQueue, webAudioPlayer, type SayOptions } from "../speech/queue";
 import { sentences, withoutWhy } from "../speech/sentences";
 import { TabPanel } from "../tabs/TabPanel";
 import { tauriTabHost } from "../tabs/host";
@@ -82,6 +85,10 @@ const LAYOUT_BUTTONS: readonly { name: LayoutName; label: string; key: string }[
 /** One ID per app run: groups follow-up questions (F-6). Restarting the app starts fresh. */
 const SESSION_ID = crypto.randomUUID();
 const HEALTH_EVERY_MS = 15_000;
+/** Long enough to read three short lines, short enough not to be in the way. */
+const STARTUP_SHOWN_MS = 2600;
+/** "Kit online" shows once per app run, not each time the bench opens again after settings. */
+let greeted = false;
 
 type ServerState = "checking" | "connected" | "unreachable";
 
@@ -118,6 +125,11 @@ export function Bench({
   const [muted, setMuted] = useState(() => loadMuted());
   /** Seconds from the answer appearing to Kit's voice starting (PRD F-5: under 1.5). */
   const [voiceDelay, setVoiceDelay] = useState<number | null>(null);
+  /** True while Kit's voice is playing, for the core (M4-09). */
+  const [speaking, setSpeaking] = useState(false);
+  const speakingRun = useRef(0);
+  /** The startup check's lines while it shows, else null. */
+  const [startup, setStartup] = useState<string[] | null>(null);
   const speech = useMemo(
     () => new SpeechQueue((text, signal) => client.speak(text, signal), webAudioPlayer()),
     [client],
@@ -188,13 +200,50 @@ export function Bench({
     };
   }, []);
 
+  /** Speaks through the queue and keeps `speaking` true from the first sound to the end. */
+  function talk(lines: readonly string[], options: SayOptions = {}): Promise<void> {
+    const run = ++speakingRun.current;
+    return speech
+      .say(lines, {
+        ...options,
+        onStart: () => {
+          if (run === speakingRun.current) setSpeaking(true);
+          options.onStart?.();
+        },
+      })
+      .finally(() => {
+        if (run === speakingRun.current) setSpeaking(false);
+      });
+  }
+
+  // The first time the server answers in this app run: "Kit online", said unless muted.
+  const greet = useEffectEvent(() => {
+    const running = timers.getSnapshot().running.length;
+    setStartup([
+      "SERVER CONNECTED",
+      running === 0
+        ? "NO TIMERS RUNNING"
+        : `${String(running)} TIMER${running === 1 ? "" : "S"} RUNNING`,
+      muted ? "VOICE MUTED" : "VOICE ON",
+    ]);
+    setTimeout(() => {
+      setStartup(null);
+    }, STARTUP_SHOWN_MS);
+    if (!muted) void talk(["Kit online."]);
+  });
+
   useEffect(() => {
     let current = true;
     const check = () => {
       client
         .health()
         .then(() => {
-          if (current) setServer("connected");
+          if (!current) return;
+          setServer("connected");
+          if (!greeted) {
+            greeted = true;
+            greet();
+          }
         })
         .catch(() => {
           if (current) setServer("unreachable");
@@ -220,7 +269,7 @@ export function Bench({
   // It also brings the timers window forward, so a reminder can't go unseen behind others.
   const speakReminder = useEffectEvent((label: string) => {
     setLayout((current) => setShown(current, "timers", true));
-    if (!muted) void speech.say([`Reminder: ${label}`]);
+    if (!muted) void talk([`Reminder: ${label}`]);
   });
   useEffect(
     () =>
@@ -241,7 +290,7 @@ export function Bench({
     setVoiceDelay(null);
     if (muted || lines.length === 0) return;
     const shownAt = performance.now();
-    void speech.say(lines, {
+    void talk(lines, {
       onStart: () => {
         setVoiceDelay((performance.now() - shownAt) / 1000);
       },
@@ -406,6 +455,7 @@ export function Bench({
   return (
     <div className="app">
       <header className="status-line">
+        <KitCore state={coreState(state.phase, speaking)} />
         <h1 className="wordmark">KIT-1</h1>
         <span className="mono muted">BENCH ASSISTANT</span>
         <span className={`mono status ${server === "connected" ? "ok" : "muted"}`}>
@@ -496,6 +546,10 @@ export function Bench({
         )}
       </div>
 
+      {/* The whole screen's edge glows while the key is held, seen from the corner of an eye. */}
+      {state.phase === "listening" && <div className="listen-edge" aria-hidden="true" />}
+      {startup && <StartupCheck lines={startup} />}
+
       <footer className="taskbar mono">
         <nav className="taskbar-group" aria-label="Windows">
           {TASKBAR.map(({ id, label }) => (
@@ -515,6 +569,7 @@ export function Bench({
           ))}
         </nav>
         <span className={`talk phase-${state.phase}`}>
+          <KitCore state={coreState(state.phase, speaking)} size={22} />
           {state.phase === "listening"
             ? `● LISTENING ${String(listeningSeconds)}s — RELEASE TO ASK`
             : state.phase === "thinking"
