@@ -2,7 +2,7 @@
 
 The order of work. Each ticket is one PR; its ID goes in the PR title (`M1-02: Whisper transcription`). Features (F-n) are defined in the [PRD](prd.md).
 
-> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01 to M4-04 done (tracking reworked after Sam's first desk test). M4-06: boxes steadied; tuning lost/found on Sam's desk and the app-side glide still to do. The interface redesign (M4-07 to M4-10) in review. A Windows installer is built (`npm run tauri build`).
+> **Status (2026-12-24):** stages 0 and 1 done apart from M1-06 (measure). Stage 2 built (M2-01 to M2-09); its measurement (M2-06's speech start over 20 questions) is still to do. Stage 3: done apart from M3-01 and M3-04 (they need Sam's desk photos). Stage 4: M4-01 to M4-04 done (tracking reworked after Sam's first desk test). M4-06: boxes steadied; tuning lost/found on Sam's desk and the app-side glide still to do. The interface redesign (M4-07 to M4-10) is merged, and the firefly logo is Kit's core and app icon. A Windows installer is built (`npm run tauri build`).
 
 ## Stage 0: Setup
 
@@ -65,6 +65,22 @@ M0-01 needs the Proxmox host or `sudo`, so Sam does it; Claude writes [new-kit-h
 | M4-09 | Desktop: the session as chat bubbles (Sam right, Kit left, safety first in its own bubble) | Follow-ups read back and forth; nothing is kept after the app closes |
 | M4-10 | Desktop: Kit's core ring (idle, listening, thinking, speaking), the glowing edge while listening, the startup check, boxes that lock on | Each state is visible from the desk; motion stops under reduce-motion |
 
-## Stage 5: Later (needs a PRD change first)
+## Stage 5: Wake word and research board (proposed: waiting for Sam to approve the PRD change)
 
-A local model watching the video for risks between questions, "Hey Kit" wake word, local-only mode, parts inventory, seeing the PC screen, guided projects, notes into Obsidian.
+Nothing here is built until Sam approves F-12 and F-13. Tickets in order; the research board's first three card types come before the others.
+
+| ID | Ticket | Done when |
+|---|---|---|
+| M5-01 | Train the "Hey Kit" model on the homelab GPU from computer-generated voices (no recordings of Sam); a script in the repo, the model file into the app | On generated test clips: hears the phrase, ignores near misses ("hey kid", "a kit") |
+| M5-02 | Desktop: listen for "Hey Kit" in the app (on the PC only), end the question on silence, indicator, on/off toggle, paused while Kit speaks | The phrase starts listening like the hotkey; the toggle and indicator work; tests cover the state changes |
+| M5-03 | (Sam) Measure the wake word: 10 tries at the desk, and false wakes over 4 hours of bench work | 9 of 10 heard and at most one false wake per 4 hours, or a note on what to tune |
+| M5-04 | Server: datasheet fetcher (`https://` PDFs only, size cap, no home-network addresses), page text and page pictures, and a cache of the text | Tests with generated PDFs: finds the ratings and pin pages; refuses bad URLs; a cached part needs no download |
+| M5-05 | Server: card tools for limits, pinout and datasheet page, values only from the fetched pages, each with its source and page; answers stream so cards arrive one at a time; the cost cap and 75% fallback | Tests with a fake Claude: cards stream in order, carry their sources, stop at the cap; the calling doc covers the streaming answer |
+| M5-06 | Desktop: the research board: cards dock round the video's edges clear of the middle and the boxes, stream in, show sources, are numbered, highlight while spoken, and open, pin and dismiss by click | Tests cover docking, the 6-card limit, pinning and highlighting |
+| M5-07 | Card commands by voice ("open card 2", "pin the pinout", "clear the board") without calling Claude | Each command works in under a second and costs nothing |
+| M5-08 | (Sam and Claude) The check set: 10 common parts; check every number and pin, record speed and cost in the README | Every value matches the datasheet; average cost $0.15 or less |
+| M5-09 | Later card types, one ticket each: warning (with F-8), wiring, code, image, then inventory (after the parts inventory) | Each card type has its own acceptance check |
+
+## Stage 6: Later (needs a PRD change first)
+
+A local model watching the video for risks between questions, local-only mode, parts inventory, seeing the PC screen, guided projects, notes into Obsidian.

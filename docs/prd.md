@@ -2,7 +2,7 @@
 
 What Kit must do, what it won't, and the rules for building it without stopping to ask at every step.
 
-> **Status (2026-12-24):** agreed with Sam, including his answers on interface, hardware, abilities, live video and look; the look and the main screen changed on 2026-12-24 (Interface, below). Day-to-day status lives in the [README](../README.md#status-and-known-gaps).
+> **Status (2026-12-24):** agreed with Sam, including his answers on interface, hardware, abilities, live video and look; the look and the main screen changed on 2026-12-24 (Interface, below). **Proposed 2026-12-24, waiting for Sam's approval:** the "Hey Kit" wake word (F-12) and the research board (F-13), with the matching Interface, Constraints and defaults. Nothing for them is built until Sam approves. Day-to-day status lives in the [README](../README.md#status-and-known-gaps).
 
 ## Goal
 
@@ -37,7 +37,8 @@ These are out of scope. Don't build them unless this doc changes.
 
 - **Kit gets its own monitor, full screen**: live video, boxes, answer and tabs are always visible, like a bench instrument.
 - **Live video, always on:** the camera feed plays continuously, and highlight boxes sit on the live video, following parts as they move.
-- **Hold to talk:** hold the hotkey while speaking, release to send.
+- **Hold to talk:** hold the hotkey while speaking, release to send. *(Proposed, F-12)* Or say "Hey Kit" and speak; Kit sends when you stop.
+- *(Proposed, F-13)* **Research board:** when Kit looks something up, cards appear over the live video around its edges while Kit speaks a short summary. The middle of the picture and Kit's boxes stay clear.
 - **Look (changed 2026-12-24, agreed with Sam):** the bench instrument style evolved toward a minimal HUD, "Ice + Amber": a blue-black background, ice cyan for the app itself (windows, controls, timers, Kit's core), amber only for Kit's words and the boxes it draws, red only for safety. Monospace readouts and a squared display face for the wordmark and big numbers; still little chrome, and the video is always on screen and the biggest window by default. Colors and type live in one theme file.
 - **A desktop of windows (2026-12-24):** the main screen is a set of windows (video, chat, docs, notes, history, timers) that Sam can drag, resize, snap to the screen's halves, hide and bring back, with saved layouts. The video window can't be closed. Kit's answers read as chat bubbles, back and forth.
 
@@ -130,9 +131,49 @@ Kit keeps notes per project.
 - A history panel lists past questions, newest first, with search.
 - "Delete all history" in settings removes it; there's no other expiry.
 
+### F-12 "Hey Kit" wake word *(proposed 2026-12-24)*
+
+Say "Hey Kit" instead of holding the hotkey, for when both hands are busy.
+
+- Saying "Hey Kit" starts listening exactly as holding the hotkey does: the listening edge and Kit's core show it. Kit sends the question after about a second of silence, or after 15 seconds at most. Saying nothing after the phrase gives the usual `no_speech` message.
+- The phrase is listened for **on the PC, inside the app**. No audio leaves the PC until the phrase is heard; then only the question after it goes to the server, as with the hotkey. Nothing is stored, as now.
+- An on-screen indicator shows whenever the app is listening for the phrase, and a toggle (in settings and on screen) turns it off. Muting the microphone in Windows turns it off too.
+- Kit doesn't wake on its own voice: listening for the phrase pauses while Kit speaks.
+- The hotkey keeps working, and works the same.
+- Kit hears "Hey Kit" at least **9 of 10** times when Sam says it normally at the desk with the headset on, and wakes by mistake no more than **once per 4 hours** of ordinary bench work (counted from wakes Sam cancels or that hear nothing).
+- The "Hey Kit" model is trained once on the homelab GPU from computer-generated voices. No recordings of Sam are made or kept. The model file ships with the app.
+
+### F-13 Research board *(proposed 2026-12-24)*
+
+When Sam asks Kit to look something up ("what are the limits on the LM7805?", "show me this chip's pinout"), Kit speaks a short summary and lays out cards over the live video with the details.
+
+**Cards**
+
+- Card types: **limits, pinout, datasheet page** first. Then wiring, code, image, warning and inventory, each added later as its own ticket (inventory needs the parts inventory, below).
+- Cards stream in one at a time as each is ready, rather than all at the end. The first card shows within **6 seconds** of the question being sent (median over the check set below), and Kit's spoken summary follows F-5's timing.
+- Cards dock around the edges of the video. They never cover the middle third of the picture or a box Kit drew. When more cards arrive than fit, the oldest unpinned ones shrink to small chips.
+- Every card shows its source (the document or site, and the page number for a datasheet). Clicking the source opens it in a tab (F-3, `https://` only).
+- Every card has a number. While Kit speaks a sentence about a card, that card highlights.
+- Sam can **open** (expand), **pin** and **dismiss** a card by clicking it, or by voice: "open card 2", "pin the pinout", "dismiss the limits", "clear the board". Card commands are handled without calling Claude, so they're free and take under a second.
+- Pinned cards stay until Sam dismisses them or the app restarts. Unpinned cards clear when the next lookup arrives.
+- Cards live only in the app's memory. History (F-11) keeps the question, the spoken summary and the sources, as now, but not the cards.
+
+**The first three card types**
+
+- **Limits:** absolute maximum ratings and recommended operating conditions (voltage, current, temperature, power), with units, each copied from the datasheet with its page. A value the datasheet doesn't give says "not in the datasheet". **Values are never filled in from Claude's memory**: they're safety numbers.
+- **Pinout:** pin number, name and a short function for each pin, for the package Sam has if the marking shows it, otherwise the most common package, labelled as such.
+- **Datasheet page:** a picture of the most relevant page (the pin diagram, the ratings table). Opening it shows the full PDF at that page in a tab.
+- On a check set of **10 common parts** (for example 555, LM7805, ATmega328P, ESP32-WROOM, 74HC595, L298N, LM317, 2N2222, IRF540N, DS18B20), every number on the limits cards and every pin on the pinout cards matches the datasheet.
+
+**Staying in budget (F-7)**
+
+- A lookup costs **$0.15 or less** on average over the check set, and never more than **$0.40**: past that, Kit stops adding cards and says so.
+- To keep it cheap, the homelab server downloads the datasheet PDF itself and sends Claude only the few pages that matter, not the whole document. Text pulled from public datasheets is cached on the homelab, so looking up a part again costs under **$0.05**.
+- When the month's spend passes **75%** of the cap, lookups become plain answers with a datasheet tab, and Kit says why.
+
 ### Later
 
-Sam wants Kit to keep growing. Ideas to consider after these features (each needs a PRD change): a parts inventory, seeing the PC screen, guided step-by-step projects, writing notes into Obsidian, and a local model that watches the video for risks between questions.
+Sam wants Kit to keep growing. Ideas to consider after these features (each needs a PRD change): a parts inventory (it would also feed the research board's inventory card), seeing the PC screen, guided step-by-step projects, writing notes into Obsidian, and a local model that watches the video for risks between questions.
 
 ## Constraints
 
@@ -143,10 +184,10 @@ Sam wants Kit to keep growing. Ideas to consider after these features (each need
 | Camera | Sam's existing webcam to start; checked for reading small parts in M0-03 |
 | GPU | Titan Xp (Pascal, 12 GB): CUDA 12 builds; nothing that needs a newer GPU |
 | Homelab | Kit container: 8 GB RAM plus 2 GB swap, 4 cores (the host has about 15.5 GB free; set 2026-12-16) |
-| Network | Server listens on the home network only; every request needs the shared client token |
+| Network | Server listens on the home network only; every request needs the shared client token. *(Proposed, F-13)* The server may download public datasheets over `https://` for the research board: PDFs only, size-limited, never from home-network addresses |
 | Secrets | The Claude API key and client token live in `.env` on the server (and the token on the desktop); never in Git, logs or docs |
 | Spend | Development and testing stay under **$20 / month** of Claude API use |
-| Privacy | Live video goes no further than the homelab (only while boxes are being tracked). One frame and the audio go to the Claude API only when Sam asks a question. Nothing visual or audio is ever stored. Text history and notes stay on the homelab. |
+| Privacy | Live video goes no further than the homelab (only while boxes are being tracked). One frame and the audio go to the Claude API only when Sam asks a question. Nothing visual or audio is ever stored. Text history and notes stay on the homelab. *(Proposed, F-12)* The microphone is listened to on the PC for "Hey Kit"; no audio leaves the PC until the phrase is heard. *(Proposed, F-13)* Text from public datasheets is cached on the homelab, and Sam can clear it in settings. |
 
 ## Working on this without asking
 
@@ -204,3 +245,6 @@ Build with the default; Sam can change it later.
 | Claude effort level | `low`; raise per question type if answers are weak |
 | Voice for spoken replies | A clear English voice from the local voice model; Sam chooses when F-5 lands |
 | Kit container size | 8 GB RAM + 2 GB swap, 4 cores, 50 GB disk (Sam, 2026-12-16) |
+| *(Proposed)* Wake word on by default? | Off until F-12's measurements pass; then Sam's choice in settings |
+| *(Proposed)* When is a question a lookup? | When Sam asks to look something up, or asks for a part's specs, limits, pins or datasheet. Claude decides; other questions answer as now |
+| *(Proposed)* How many cards are open at once? | Up to 6 expanded; more become chips |
