@@ -628,6 +628,15 @@ M4-07. Sam asked for the look to feel "slightly futuristic but still minimal" an
 - Set aside: Arc cyan (one accent; Kit's words and the app look the same), Phosphor green (boxes vanish on green mats and PCBs), Plasma violet, and amber on a cooler base (amber and the safety red sit too close).
 - To undo: put the old values back in `theme/theme.ts`; components only read the variables.
 
+### Decision: the firefly is Kit's logo (2026-12-24)
+
+Sam picked it from five rounds of options (K monograms, bench tools, animals, then eight fireflies): the "classic" firefly, with a cyan body and wings and a glowing amber tail.
+
+- **Why a firefly:** it's an animal that is an indicator light. It lights up, as Kit does when it listens, and the colours keep their theme jobs: amber is the light (Kit), cyan is the body (the app).
+- **Files:** `docs/brand/kit-logo.svg` is the mark on its own; `docs/brand/kit-icon.svg` is the same mark on a dark rounded tile, the source of every app and installer icon. The tile keeps it readable on light and dark taskbars; it still reads at 16 px.
+- **Regenerating the icons:** from `desktop/`, `npx tauri icon ../docs/brand/kit-icon.svg -o <scratch>`, then copy over only the files already in `src-tauri/icons/` (the Android, iOS and 64 px outputs aren't used).
+- **In the app:** the firefly is Kit's core (below): by the wordmark, on the talk bar and big on "Kit online". Its amber tail is the light that shows what Kit is doing, so the logo and the live state are the same thing. The "KIT-1" wordmark stays.
+
 ### Decision: the main screen is a desktop of windows Sam arranges (2026-12-24)
 
 M4-08. Sam asked for the main page to work "more like a Linux desktop", where frames can be dragged and resized. The fixed grid (video, answer column, a side panel one at a time) becomes six windows on a desk: desk video, chat, docs, notes, history and timers.
@@ -657,7 +666,7 @@ M4-09. The chat window replaces "YOU ASKED / KIT", which showed only the last qu
 
 M4-10, the "assistant moments" from the redesign mockup.
 
-- **The core:** a small ring by the wordmark and on the taskbar. Idle it breathes slowly; listening it thickens and pulses; thinking a short arc spins with a dashed inner ring turning the other way; speaking the centre beats in Kit's amber. Everything else on screen stays still, so the core reads from across the desk. Speaking runs from the first sound to the end of Kit's voice, reminders included.
+- **The core:** a small ring by the wordmark and on the taskbar. Idle it breathes slowly; listening it thickens and pulses; thinking a short arc spins with a dashed inner ring turning the other way; speaking the centre beats in Kit's amber. *Changed the same day, with the logo:* the core is now the firefly, and its tail is the light. Idle the tail glows softly and breathes; listening the wings fill and a cyan glow pulses fast, like the listening edge; thinking a dashed amber ring turns round the tail; speaking the tail burns bright with its full glow and beats. Everything else on screen stays still, so the core reads from across the desk. Speaking runs from the first sound to the end of Kit's voice, reminders included.
 - **Listening edge:** while the hotkey is held, the whole screen's edge glows cyan, so Sam knows Kit is listening with his eyes on the work.
 - **"Kit online":** the first time the server answers in an app run, a short check (server connected, timers running, voice on or muted) shows for 2.6 seconds and fades, and Kit says "Kit online." unless muted. It doesn't repeat after the settings screen.
 - **Lock-on:** a new box closes in from a little larger and a scan line sweeps it once, so a box that just appeared catches the eye. Boxes that follow their part don't replay it.
